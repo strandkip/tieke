@@ -22,6 +22,9 @@
 # Deploying needs the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
 # secrets of the production environment, which only main may use: see
 # docs/setup.md.
+#
+# This repository's object format is SHA-256, which actions/checkout
+# before v6.0.3 cannot fetch.
 
 name: CI
 
@@ -40,7 +43,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -55,7 +58,7 @@ jobs:
     environment: production
     concurrency: deploy
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v5
         with:
           node-version: 22

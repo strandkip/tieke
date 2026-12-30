@@ -65,7 +65,8 @@ const sentence = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 
 const LIMITS = `${REQUESTS_PER_MINUTE} requests and ${SEARCHES_PER_MINUTE} ` +
     "searches a minute, per client address (per /64 for IPv6)";
-const PRIVACY = "nothing about the requests is logged or kept";
+const PRIVACY = "nothing about the requests is logged or kept, beyond " +
+    "Cloudflare's count for each address, for these limits";
 
 export function aboutText(version: string, host: string): string {
 	const w = Math.max(...TOOLS.map(([n]) => n.length));

@@ -63,7 +63,8 @@ has the address.
 ## Privacy and retention
 
 tīeke keeps nothing about its clients. It logs no requests, and Workers
-Logs are turned off in `wrangler.jsonc`. It keeps the messages for as
+Logs are turned off in `wrangler.jsonc`. For the limits, Cloudflare
+counts each address's requests over a minute. It keeps the messages for as
 long as the archive does, unless one is withheld on request. Cloudflare
 keeps its usual request metrics for the account, which tīeke cannot
 change.
