@@ -30,6 +30,8 @@ export interface Source {
 	base: string;
 	/* Mailman 3's archive; without this, Mailman 2's pipermail. */
 	kind?: "hyperkitty";
+	/* Filed by the quarter; each goes by its first month here. */
+	quarterly?: true;
 	/* Its first month, YYYY-MM. */
 	first: string;
 	/* Its last, if it has closed: it is not asked for news any more. */
@@ -87,6 +89,49 @@ export const SOURCES: Source[] = [
 	    about: "for users of OpenDNSSEC, at NLnet Labs",
 	    base: "https://lists.nlnetlabs.nl/pipermail/opendnssec-user/",
 	    first: "2009-07" },
+	{ number: 13, list: "knot-resolver-users", kind: "hyperkitty",
+	    about: "CZ.NIC's list for users of Knot Resolver",
+	    base: "https://lists.nic.cz/hyperkitty/list/" +
+	    "knot-resolver-users@lists.nic.cz/",
+	    first: "2018-01" },
+	{ number: 14, list: "ksk-rollover", kind: "hyperkitty",
+	    about: "ICANN's list about changing the root zone's key-signing key",
+	    base: "https://lists.icann.org/hyperkitty/list/" +
+	    "ksk-rollover@icann.org/",
+	    first: "2014-09" },
+	{ number: 15, list: "dnsmasq-discuss", quarterly: true,
+	    about: "for users and developers of dnsmasq, DHCP included",
+	    base: "https://lists.thekelleys.org.uk/pipermail/dnsmasq-discuss/",
+	    first: "2004-10" },
+	{ number: 16, list: "bind-workers",
+	    about: "ISC's list for people working on BIND, until 2022",
+	    base: "https://lists.isc.org/pipermail/bind-workers/",
+	    first: "1999-06", last: "2022-02" },
+	{ number: 17, list: "pdns-dev",
+	    about: "PowerDNS's list for its developers, until 2021",
+	    base: "https://mailman.powerdns.com/pipermail/pdns-dev/",
+	    first: "2003-02", last: "2021-09" },
+	{ number: 18, list: "dsc",
+	    about: "about the DNS Statistics Collector, at DNS-OARC, until 2024",
+	    base: "https://lists.dns-oarc.net/pipermail/dsc/",
+	    first: "2006-07", last: "2024-09" },
+	{ number: 19, list: "dnscap-users",
+	    about: "for users of dnscap, at DNS-OARC, until 2024",
+	    base: "https://lists.dns-oarc.net/pipermail/dnscap-users/",
+	    first: "2015-04", last: "2024-09" },
+	{ number: 20, list: "bind10-dev",
+	    about: "ISC's list for developers of BIND 10, until 2014",
+	    base: "https://lists.isc.org/pipermail/bind10-dev/",
+	    first: "2009-05", last: "2014-05" },
+	{ number: 21, list: "bind10-users",
+	    about: "ISC's list for users of BIND 10, until 2014",
+	    base: "https://lists.isc.org/pipermail/bind10-users/",
+	    first: "2010-03", last: "2014-05" },
+	/* The list is called just "users" there. */
+	{ number: 22, list: "getdns-users",
+	    about: "for users of the getdns library and Stubby",
+	    base: "https://lists.getdnsapi.net/pipermail/users/",
+	    first: "2014-02" },
 ];
 
 export const originOf = (s: Source): string => new URL(s.base).origin;

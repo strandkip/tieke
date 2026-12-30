@@ -36,7 +36,8 @@ const RULES = [
 	    "one, and does what it says (RFC 9309). A robots.txt that " +
 	    "redirects is followed on the same server, a step a minute. If " +
 	    "it cannot be read, or is on another server, the crawler stops.",
-	"It fetches each past month's messages once, as one file, and for a " +
+	"It fetches each past month's messages once, as one file (a " +
+	    "quarter's, where an archive is filed so), and for a " +
 	    "Mailman 2 archive the month's date index. Once a year it asks " +
 	    "for the file again, if it has changed, so that messages removed " +
 	    "from the archive are removed here too. A Mailman 3 server does " +

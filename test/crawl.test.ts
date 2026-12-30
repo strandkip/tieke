@@ -220,6 +220,32 @@ test("a new month: the one before is asked for three days more", async () => {
 	assert.equal(count(w), 5);
 });
 
+test("a list filed by the quarter is asked for by it", async () => {
+	const w = new World();
+	const s = archive();
+	const q = { number: 2, list: "q", about: "by the quarter",
+	    quarterly: true as const, first: "2026-04",
+	    base: "https://lists.example.org/pipermail/q/" };
+	const go = async (day: string) => {
+		s.asked.length = 0;
+		for (let i = 0; i < 9; i++)
+			await step({ ...crawl(w, s, at(`${day} 05:00`) + i * MIN),
+			    sources: [q] });
+		return s.asked.slice(1).map((a) => a.url.slice(q.base.length));
+	};
+	s.files.set(`${q.base}2026q2.txt.gz`,
+	    { body: new Uint8Array(gzipSync(textOf(OCT))) });
+	s.files.set(`${q.base}2026q2/date.html`, { body: indexOf(OCT, 7) });
+	assert.deepEqual(await go("2026-12-10"), ["2026q4.txt.gz",
+	    "2026q3.txt.gz", "2026q2.txt.gz", "2026q2/date.html"]);
+	assert.equal((await w.store.month("q", "2026-04")).length, 2);
+	/* The one before is asked for when a quarter begins, not a month. */
+	assert.deepEqual(await go("2027-01-03"),
+	    ["2027q1.txt.gz", "2026q4.txt.gz"]);
+	assert.deepEqual(await go("2027-01-04"), ["2027q1.txt.gz"]);
+	assert.deepEqual(await go("2027-02-01"), ["2027q1.txt.gz"]);
+});
+
 test("once a year: a removal reaches us", async () => {
 	const w = new World();
 	const s = archive();

@@ -21,10 +21,11 @@
 
 /* The three tools: from their arguments to the text of an answer. */
 
-import { monthUrl, pageUrl, readLink } from "./archive.ts";
+import { dirOf, filedUnder, monthUrl, pageUrl, readLink } from
+    "./archive.ts";
 import { MATCHES, MAX_DEPTH, MAX_MATCHES, MAX_PAGE_LENGTH, MAX_QUERY,
     PAGE_LENGTH } from "./limits.ts";
-import { ownWords, pipermailMonth } from "./pipermail.ts";
+import { ownWords } from "./pipermail.ts";
 import { matchFor } from "./query.ts";
 import { originOf, type Source, SOURCES, sourceOf } from "./sources.ts";
 import { monthsOf } from "./crawl.ts";
@@ -42,6 +43,9 @@ export interface Ctx {
 const THREAD_BODY = 50_000;
 
 const fmt = (n: number) => n.toLocaleString("en-GB");
+/* What a list's archive is divided into. */
+const unit = (s: Source) => s.quarterly ? "quarter" : "month";
+
 const plural = (n: number, one: string) =>
     `${fmt(n)} ${one}${n === 1 ? "" : "s"}`;
 
@@ -84,7 +88,7 @@ function partial(held: Held[], now: number, list?: string): string {
 		const have = held.find((h) => h.list === s.list)?.settled ?? 0;
 		/* The newest month or two may be waiting for today's news. */
 		if (have < all - 2)
-			out.push(`${s.list} (${have} of ${all} months)`);
+			out.push(`${s.list} (${have} of ${all} ${unit(s)}s)`);
 	}
 	return out.length === 0 ? "" : "\nStill being fetched, newest first, " +
 	    `so older messages may be missing: ${out.join(", ")}.`;
@@ -147,7 +151,7 @@ async function lookup(ctx: Ctx, v: string): Promise<Row> {
 			    "2008-July/002918.html, or an ID that a search gave");
 		row = await ctx.store.byPage(link.source.list, link.page);
 		if (row !== null && link.dir !== null &&
-		    link.dir !== pipermailMonth(row.month))
+		    link.dir !== dirOf(link.source, row.month))
 			row = null;
 	}
 	if (row === null)
@@ -208,16 +212,18 @@ async function month(ctx: Ctx, a: Args, offset: number, length: number):
 	if (a.view !== undefined)
 		throw new InputError("view goes with message, not month");
 	const all = monthsOf(s, ctx.now);
-	if (!all.includes(a.month))
+	const filed = filedUnder(s, a.month);
+	if (!all.includes(filed))
 		throw new InputError(`${list} runs from ${s.first} to ` +
 		    all[all.length - 1]);
-	const ms = await ctx.store.month(list, a.month);
+	const name = s.quarterly ? dirOf(s, filed) : filed;
+	const ms = await ctx.store.month(list, filed);
 	if (ms.length === 0)
-		return `No messages are held for ${list} in ${a.month}.` +
+		return `No messages are held for ${list} in ${name}.` +
 		    `${partial(await ctx.store.held(), ctx.now, list)}\n`;
-	return piece(`${list} in ${a.month}: ${plural(ms.length, "message")}, ` +
+	return piece(`${list} in ${name}: ${plural(ms.length, "message")}, ` +
 	    "oldest first, each with its ID for dns_mail_read. The archive's " +
-	    `own index: ${monthUrl(s, a.month)}\n` +
+	    `own index: ${monthUrl(s, filed)}\n` +
 	    WARNING, ms.map((m) => `${idOf(m)}  ${dayOf(m.sent)}  ` +
 	    `${m.author}: ${m.subject}\n`).join(""), offset, length);
 }
@@ -235,14 +241,14 @@ export async function lists(ctx: Ctx): Promise<string> {
 		}
 		out += `  Held: ${plural(h.messages, "message")} from ` +
 		    `${dayOf(h.first)} to ${dayOf(h.last)}, in ` +
-		    `${plural(h.months, "month")}\n` +
+		    `${plural(h.months, unit(s))}\n` +
 		    `  Last asked for news: ${when((h.checked ?? 0) / 1000)}\n`;
 		const all = monthsOf(s, ctx.now).length;
 		if (h.settled < all - 2)
 			out += `  Fetched so far: ${h.settled} of its ${all} ` +
-			    "months, newest first\n";
+			    `${unit(s)}s, newest first\n`;
 		if (h.problems > 0)
-			out += "  Months whose files could not be used whole: " +
+			out += "  Files that could not be used whole: " +
 			    `${h.problems}\n`;
 	}
 	for (const origin of new Set(SOURCES.map(originOf))) {
