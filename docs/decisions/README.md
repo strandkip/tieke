@@ -16,7 +16,7 @@ why.
 | [0008](0008-operations-and-implementation.md) | More lists about operations and implementation | Accepted |
 | [0009](0009-pages-for-reading.md) | Pages for people to read the archives in | Accepted |
 | [0010](0010-searching-antiquery.md) | Searching Antiquery | Accepted |
-| [0011](0011-asking-questions.md) | Asking the archives questions | Proposed |
+| [0011](0011-asking-questions.md) | Asking the archives questions | Accepted |
 
 A proposed decision is accepted when the maintainer merges the pull
 request that brings it.
