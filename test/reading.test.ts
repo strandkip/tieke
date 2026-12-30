@@ -307,8 +307,8 @@ test("a question, answered from the messages", async () => {
 	assert.equal(one.status, 200);
 	assert.match(one.page, /It stops <a class="cite" href="\/pipermail\/nsd-users\/2017-March\/000101\.html">\[1\]<\/a>/);
 	assert.doesNotMatch(one.page, /\[99\]|<script|<b onload|href="http:\/\/x|Di Dove/);
-	assert.match(one.page, /<h2>What it read<\/h2>/);
-	assert.match(one.page, /by an AI model/);
+	assert.match(one.page, /<h2>Source Material<\/h2>/);
+	assert.match(one.page, /Answer derived using AI from[^]*Always review the source/);
 	assert.equal(one.r.headers.get("cache-control"), "private, no-store");
 	assert.match(heard[1], /\[1\] nsd-users, 2017-03-05, from Bo Bright/);
 	/* It is checked against what it cites, and shown only as corrected. */
