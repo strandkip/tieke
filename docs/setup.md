@@ -19,8 +19,8 @@ default storage class Standard. Leave public access off.
 
 **Storage & databases**, **D1 SQL database**, **Create database**, named
 exactly `tieke`. Its page shows a **Database ID**, a UUID. It is not a
-secret: it goes into `wrangler.jsonc` in place of the zeros, before the
-pull request is merged.
+secret: it is `database_id` in `wrangler.jsonc`, and has to be on `main`
+before the deploy.
 
 ## 3. A placeholder Worker, and the name
 
