@@ -72,7 +72,10 @@ test("the pages, for people and for programs", async () => {
 
 test("public/ holds what the pages use, and nothing else", async () => {
 	const pages = (await Promise.all(["/", "/crawler"].map(async (p) =>
-	    (await go(p, { headers: { accept: "text/html" } })).text()))).join("");
+	    (await go(p, { headers: { accept: "text/html" } })).text()))).join("") + await (
+	    await handleRequest(new Request("https://lists.example/"), {
+	    DB: w.db, ARCHIVE: w.bucket, READING_HOST: "lists.example",
+	    READING_OPEN: "yes" }, at("2026-12-10 12:00"))).text();
 	const files = readdirSync(new URL("../public", import.meta.url),
 	    { recursive: true, withFileTypes: true }).filter((f) => f.isFile())
 	    .map((f) => f.name);

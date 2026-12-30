@@ -334,7 +334,10 @@ test("each query reads what it must, not the whole list", async () => {
 	await x.store.month("l", "2026-10");
 	await x.store.byPage("l", "1");
 	await x.store.bySeq("l", "2026-10", 1);
-	assert.equal(plans.length, 8);
+	await x.store.spread("\"a\"", ["l"], { match: "\"a\"", lists: ["l"],
+	    since: 1 });
+	await x.store.answers([1]);
+	assert.equal(plans.length, 11);
 	for (const p of plans) {
 		assert.doesNotMatch(p, /messages_sent/);
 		assert.doesNotMatch(p, /SCAN (?:m|messages)\b/);

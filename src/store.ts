@@ -368,8 +368,9 @@ export class Store {
 
 	/* What the tools read. */
 
-	async find(f: Find): Promise<{ total: number;
-	    found: (Brief & { extract: string })[] }> {
+	/* The messages that a search finds, as SQL and its arguments. */
+	private matching(f: Omit<Find, "sort" | "limit" | "offset">):
+	    { from: string; args: (string | number)[] } {
 		const where = ["words MATCH ?1"];
 		const args: (string | number)[] = [f.match];
 		const add = (sql: string, v: string | number | undefined) => {
@@ -387,8 +388,43 @@ export class Store {
 		add("m.sent >=", f.since);
 		add("m.sent <", f.before);
 		/* CROSS JOIN has SQLite do the search first, and once. */
-		const from = "FROM words CROSS JOIN messages m ON m.id = words.rowid " +
-		    `WHERE ${where.join(" AND ")}`;
+		return { args, from: "FROM words CROSS JOIN messages m " +
+		    `ON m.id = words.rowid WHERE ${where.join(" AND ")}` };
+	}
+
+	/* How many a search finds in each list and year, and who wrote most. */
+	async spread(match: string, all: string[], f: Omit<Find, "sort" |
+	    "limit" | "offset">): Promise<{ years: { list: string;
+	    year: number; n: number }[]; people: { author: string;
+	    n: number }[] }> {
+		const every = this.matching({ match, lists: all });
+		const some = this.matching(f);
+		const [years, people] = await this.db.batch<{ [k: string]:
+		    unknown }>([
+			this.db.prepare("SELECT m.list AS list, CAST(strftime('%Y', " +
+			    "m.sent, 'unixepoch') AS INTEGER) AS year, count(*) AS n " +
+			    `${every.from} GROUP BY 1, 2`).bind(...every.args),
+			this.db.prepare("SELECT m.author AS author, count(*) AS n " +
+			    `${some.from} GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 5`)
+			    .bind(...some.args),
+		]);
+		return { years: years.results as never,
+		    people: people.results as never };
+	}
+
+	/* How many messages answer each of these, by its id. */
+	async answers(ids: number[]): Promise<Map<number, number>> {
+		const r = await this.db.prepare("SELECT p.id AS id, count(*) AS n " +
+		    "FROM messages p CROSS JOIN messages c ON c.list = p.list " +
+		    "AND c.parent = p.msgid WHERE p.id IN (SELECT value FROM " +
+		    "json_each(?)) GROUP BY p.id").bind(JSON.stringify(ids))
+		    .all<{ id: number; n: number }>();
+		return new Map(r.results.map((x) => [x.id, x.n]));
+	}
+
+	async find(f: Find): Promise<{ total: number;
+	    found: (Brief & { extract: string })[] }> {
+		const { from, args } = this.matching(f);
 		/* A word in the subject counts for four in the body. */
 		const order = f.sort === "relevance" ?
 		    "bm25(words, 4.0, 1.0, 1.0), m.id DESC" :

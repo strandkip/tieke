@@ -33,7 +33,7 @@ import { dirOf } from "./archive.ts";
 import { monthsOf } from "./crawl.ts";
 import { MATCHES, MAX_DEPTH, MAX_QUERY } from "./limits.ts";
 import { CONTACT, esc, FONTS, ISSUES } from "./page.ts";
-import { matchFor } from "./query.ts";
+import { matchFor, terms } from "./query.ts";
 import { type Source, SOURCES } from "./sources.ts";
 import type { Brief, MonthRow, Reply, Row, Store } from "./store.ts";
 import { InputError } from "./text.ts";
@@ -116,7 +116,33 @@ input, select, button { font: inherit; font-size: 1rem; color: var(--text);
   border-radius: 8px; padding: .4rem .7rem; min-width: 0; }
 input { flex: 1; }
 button { background: var(--navy); color: #fff; border-color: var(--navy); }
-.wide { flex-wrap: wrap; margin: 1rem 0 1.5rem; }
+.hello { display: flex; align-items: center; gap: 1.5rem;
+  margin-top: 1.5rem; }
+.hello h1 { margin-top: 0; }
+.hello p { margin: 0; }
+.hello img { flex: none; border-radius: 50%; background: #D9E9F2;
+  padding: 9px 9px 0; }
+.search { display: block; margin: 1rem 0 1.5rem; }
+.ask, .with { display: flex; flex-wrap: wrap; gap: .5rem .9rem;
+  align-items: center; margin-bottom: .7rem; }
+.ask { flex-wrap: nowrap; gap: .5rem; }
+.ask input { font-size: 1.15rem; padding: .6rem .9rem; }
+.ask button { font-size: 1.05rem; padding: .6rem 1.2rem; }
+.with { font-size: .95rem; color: var(--muted); }
+.with input, .with select { font-size: .95rem; padding: .25rem .5rem; }
+.with input[name=by] { width: 9rem; }
+.pick { color: var(--text); white-space: nowrap; }
+.pick input { accent-color: var(--heat); vertical-align: -1px; }
+.when { display: flex; gap: 2px; height: 6rem; margin: 0 0 1.2rem;
+  padding: 0; list-style: none; font-size: .75rem; }
+.when li { flex: 1 1 0; min-width: 0; }
+.when li, .when a { display: flex; flex-direction: column;
+  justify-content: flex-end; text-align: center; color: var(--muted); }
+.when a { height: 100%; text-decoration: none; }
+.when i { flex: 0 1 var(--h); background: var(--heat);
+  border-radius: 3px 3px 0 0; }
+.when a:hover i, .when a:focus i { background: var(--heading); }
+.when .out i { opacity: .3; }
 .lead, .small, .who { color: var(--muted); }
 .small { font-size: .92rem; }
 .lists { display: grid; gap: 1rem; margin: 1.5rem 0; padding: 0;
@@ -164,8 +190,14 @@ footer { margin-top: 3rem; padding-top: 1rem; font-size: .9rem;
   color-mix(in srgb, var(--muted) 35%, transparent); }
 @media (max-width: 34rem) { .years { font-size: .7rem; border-spacing: 2px; }
   .years th[scope=row], .years th:first-child { width: 2.3rem; }
-  h1 { font-size: 1.5rem; } form { flex: 1 1 100%; } }
+  h1 { font-size: 1.5rem; } .hello { gap: 1rem; }
+  .hello img { width: 96px; height: 96px; } form { flex: 1 1 100%; }
+  .when li:nth-child(even) span { visibility: hidden; }
+  .when span { margin: 0 -.3rem; } }
 </style>`;
+
+const TIPS = `<p class="small">Put "quotation marks" round a phrase, a - before
+a word to leave out, and a * after the beginning of one.</p>`;
 
 const input = (q = "") => `<input type="search" name="q" ` +
     `value="${esc(q)}" maxlength="${MAX_QUERY}" aria-label="Words to find" ` +
@@ -183,9 +215,9 @@ function shell(open: boolean, title: string, main: string, s?: Source,
 <meta name="viewport" content="width=device-width, initial-scale=1">
 ${open ? "" : `<meta name="robots" content="noindex, nofollow">\n`}` +
 	    `<title>${esc(title)}</title>
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/antiquery.svg" type="image/svg+xml">
+<link rel="icon" href="/antiquery-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/antiquery-180.png">
 ${STYLE}
 </head>
 <body>
@@ -229,9 +261,15 @@ const total = (rows: MonthRow[]) => rows.reduce((n, r) => n + r.messages, 0);
 async function front(store: Store, now: number): Promise<string> {
 	const all = await Promise.all(READING.map(async (s) =>
 	    ({ s, rows: await store.months(s.list) })));
-	return `<h1>Mailing lists</h1>
+	return `<div class="hello"><img src="/antiquery.svg" width="132" height="132"
+alt="A seagull librarian with her arms full of books">
+<div><h1>Mailing lists</h1>
 <p class="lead">What the people who write and run DNS software have told each
-other.</p>
+other.</p></div></div>
+<form class="search" action="/search">
+<div class="ask">${input()}<button>Find</button></div>
+<p class="small"><a href="/search">More ways to search</a></p>
+</form>
 <ul class="lists">
 ${all.map(({ s, rows }) => `<li><a href="${home(s)}"><b>${esc(s.list)}</b>` +
 	    `<br>${esc(s.about)}${bars(rows, s, now)}<span class="small">, ` +
@@ -446,60 +484,196 @@ ${thread.length > 1 ? `<h2>The thread</h2>\n${outline(s, thread, m.id)}` : ""}
 const extract = (x: string) => esc(x.replace(/\s+/g, " ").trim())
     .replace(/\*\*(.+?)\*\*/g, "<mark>$1</mark>");
 
-async function searchPage(store: Store, p: URLSearchParams):
-    Promise<{ status: number; main: string }> {
-	const q = (p.get("q") ?? "").trim().slice(0, MAX_QUERY);
-	const s = READING.find((x) => x.list === p.get("list"));
-	const sort = p.get("sort") === "newest" ? "newest" :
-	    p.get("sort") === "oldest" ? "oldest" : "relevance";
-	const n = Number(p.get("from") ?? "0");
-	const offset = Number.isInteger(n) && n > 0 ? Math.min(n, MAX_DEPTH) : 0;
+/* What somebody has asked to find, as the page's address has it. */
+interface Asked {
+	q: string;
+	by: string;
+	lists: string[];	/* none for all of them */
+	since?: number;		/* the first and last years */
+	until?: number;
+	subject: boolean;
+	sort: "relevance" | "newest" | "oldest";
+	skip: number;
+}
+
+function asked(p: URLSearchParams): Asked {
+	const year = (k: string) => /^(19|20)[0-9]{2}$/.test(p.get(k) ?? "") ?
+	    Number(p.get(k)) : undefined;
+	const [a, b] = [year("since"), year("until")];
+	const turned = a !== undefined && b !== undefined && a > b;
+	const n = Number(p.get("skip") ?? "0");
+	const sort = p.get("sort");
+	const lists = READING.map((s) => s.list)
+	    .filter((l) => p.getAll("list").includes(l));
+	return {
+		q: (p.get("q") ?? "").trim().slice(0, MAX_QUERY),
+		by: (p.get("by") ?? "").trim().slice(0, 100),
+		lists: lists.length === READING.length ? [] : lists,
+		since: turned ? b : a, until: turned ? a : b,
+		subject: p.get("in") === "subject",
+		sort: sort === "newest" || sort === "oldest" ? sort : "relevance",
+		skip: Number.isInteger(n) && n > 0 ? Math.min(n, MAX_DEPTH) : 0,
+	};
+}
+
+/* The address of a search like this one, but for what is changed. */
+function searchPath(a: Asked, change: Partial<Asked> = {}): string {
+	const x = { ...a, skip: 0, ...change };
+	const p = new URLSearchParams({ q: x.q });
+	if (x.by !== "")
+		p.set("by", x.by);
+	for (const l of x.lists)
+		p.append("list", l);
+	if (x.since !== undefined)
+		p.set("since", String(x.since));
+	if (x.until !== undefined)
+		p.set("until", String(x.until));
+	if (x.subject)
+		p.set("in", "subject");
+	if (x.sort !== "relevance")
+		p.set("sort", x.sort);
+	if (x.skip > 0)
+		p.set("skip", String(x.skip));
+	return esc(`/search?${p.toString()}`);
+}
+
+const yearsHeld = (now: number) => {
+	const first = Math.min(...READING.map((s) => Number(s.first.slice(0, 4))));
+	const last = new Date(now).getUTCFullYear();
+	return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+};
+
+/* The form, with how many each list has once something is asked for. */
+function searchForm(a: Asked, now: number, counts?: Map<string, number>):
+    string {
 	const option = (v: string, text: string, on: boolean) =>
 	    `<option value="${v}"${on ? " selected" : ""}>${text}</option>`;
-	const form = `<h1>Search</h1>
-<form class="wide" action="/search">${input(q)}
-<select name="list" aria-label="List">${option("", "all lists", !s)}` +
-	    `${READING.map((x) => option(x.list, x.list, x === s)).join("")}` +
-	    `</select>
-<select name="sort" aria-label="Order">` +
-	    `${option("relevance", "best first", sort === "relevance")}` +
-	    `${option("newest", "newest first", sort === "newest")}` +
-	    `${option("oldest", "oldest first", sort === "oldest")}</select>
-<button>Find</button></form>
+	const years = (name: string, says: string, on?: number) =>
+	    `<label>${says} <select name="${name}">${option("", "any year",
+	    on === undefined)}${yearsHeld(now).map((y) => option(String(y),
+	    String(y), y === on)).join("")}</select></label>`;
+	return `<form class="search" action="/search">
+<div class="ask">${input(a.q)}<button>Find</button></div>
+<div class="with"><label>By <input name="by" value="${esc(a.by)}" ` +
+	    `maxlength="100" placeholder="anyone"></label>
+${years("since", "From", a.since)}
+${years("until", "to", a.until)}
+<label><select name="in" aria-label="Where to look">` +
+	    `${option("", "in the whole message", !a.subject)}` +
+	    `${option("subject", "in subjects", a.subject)}</select></label>
+<label><select name="sort" aria-label="Order">` +
+	    `${option("relevance", "best first", a.sort === "relevance")}` +
+	    `${option("newest", "newest first", a.sort === "newest")}` +
+	    `${option("oldest", "oldest first", a.sort === "oldest")}` +
+	    `</select></label></div>
+<div class="with">${READING.map((s) => `<label class="pick">` +
+	    `<input type="checkbox" name="list" value="${s.list}"` +
+	    `${a.lists.includes(s.list) ? " checked" : ""}> ${s.list}` +
+	    `${counts ? ` <span class="who">${fmt(counts.get(s.list) ?? 0)}` +
+	    "</span>" : ""}</label>`).join("\n")}</div>
+</form>
 `;
-	if (q === "")
-		return { status: 200, main: form };
-	let match: string;
+}
+
+/* When what was found was written: a bar for each year, to narrow it to. */
+function when(a: Asked, now: number, byYear: Map<number, number>): string {
+	const max = Math.max(1, ...byYear.values());
+	return `<ol class="when">${yearsHeld(now).map((y) => {
+		const n = byYear.get(y) ?? 0;
+		const out = y < (a.since ?? y) || y > (a.until ?? y);
+		const says = `${y}: ${plural(n, "message")}`;
+		const two = `<span>${String(y).slice(2)}</span>`;
+		return `<li${out ? " class=\"out\"" : ""}>${n === 0 ? two :
+		    `<a href="${searchPath(a, { since: y, until: y })}" ` +
+		    `title="${says}" aria-label="${says}" ` +
+		    `style="--h:${Math.max(3, Math.round(n / max * 100))}%">` +
+		    `<i></i>${two}</a>`}</li>`;
+	}).join("")}</ol>
+`;
+}
+
+async function searchPage(store: Store, p: URLSearchParams, now: number):
+    Promise<{ status: number; main: string }> {
+	const a = asked(p);
+	const h1 = "<h1>Search</h1>\n";
+	if (a.q === "" && a.by === "")
+		return { status: 200, main: `${h1}${searchForm(a, now)}${TIPS}` };
+	const all = READING.map((s) => s.list);
+	const narrow = {
+		lists: a.lists.length === 0 ? all : a.lists,
+		since: a.since === undefined ? undefined :
+		    Date.UTC(a.since, 0) / 1000,
+		before: a.until === undefined ? undefined :
+		    Date.UTC(a.until + 1, 0) / 1000,
+	};
+	const run = async (any: boolean) => {
+		const match = matchFor(a.q === "" ? undefined : a.q,
+		    a.by === "" ? undefined : a.by,
+		    a.subject ? "subject" : "all", any);
+		const [r, spread] = await Promise.all([
+			store.find({ match, ...narrow, sort: a.sort, limit: MATCHES,
+			    offset: a.skip }),
+			store.spread(match, all, { match, ...narrow })]);
+		return { ...r, ...spread };
+	};
+	let r: Awaited<ReturnType<typeof run>>;
+	let some = false;
 	try {
-		match = matchFor(q, undefined, "all");
+		r = await run(false);
+		/* Nothing has every word anywhere: a question, perhaps. */
+		if (r.years.length === 0 &&
+		    terms(a.q).filter((t) => !t.not).length > 1) {
+			some = true;
+			r = await run(true);
+		}
 	} catch (e) {
 		if (!(e instanceof InputError))
 			throw e;
-		return { status: 400, main: `${form}<p>Give at least one word to ` +
-		    "find, and not too many.</p>" };
+		return { status: 400, main: `${h1}${searchForm(a, now)}<p>Give at ` +
+		    "least one word to find, and not too many.</p>" };
 	}
-	const { total, found } = await store.find({ match, list: s?.list,
-	    lists: READING.map((x) => x.list), sort, limit: MATCHES, offset });
-	if (found.length === 0)
-		return { status: 200, main: `${form}<p>Nothing found. Every word ` +
-		    "must be in the message, so fewer may find more.</p>" };
-	const next = offset + found.length;
-	const more = new URLSearchParams({ q, sort, from: String(next) });
-	if (s)
-		more.set("list", s.list);
-	return { status: 200, main: `${form}<p class="small">` +
-	    `${plural(total, "message")}${found.length === total ? "" :
-	    `, ${fmt(offset + 1)} to ${fmt(next)}`}</p>
-<ul class="found">
-${found.map((m) => {
+	const byList = new Map<string, number>();
+	const byYear = new Map<number, number>();
+	for (const { list, year, n } of r.years) {
+		if (year >= (a.since ?? year) && year <= (a.until ?? year))
+			byList.set(list, (byList.get(list) ?? 0) + n);
+		if (narrow.lists.includes(list))
+			byYear.set(year, (byYear.get(year) ?? 0) + n);
+	}
+	const top = `${h1}${searchForm(a, now, byList)}`;
+	if (r.years.length === 0)
+		return { status: 200, main: `${top}<p>Nothing found.</p>${TIPS}` };
+	const chart = byYear.size === 0 ? "" : when(a, now, byYear);
+	if (r.found.length === 0)
+		return { status: 200, main: `${top}${chart}<p>Nothing found in ` +
+		    `these lists and years. <a href="${searchPath(a, { lists: [],
+		    since: undefined, until: undefined })}">Look in all of them` +
+		    "</a>.</p>" };
+	const answers = await store.answers(r.found.map((m) => m.id));
+	const next = a.skip + r.found.length;
+	const range = r.found.length === r.total ? "" :
+	    `, ${fmt(a.skip + 1)} to ${fmt(next)}`;
+	const people = a.by !== "" || r.people.length < 2 ? "" :
+	    `<p class="small">Most from ${r.people.map((x) =>
+	    `<a href="${searchPath(a, { by: x.author.slice(0, 100) })}">` +
+	    `${esc(x.author)}</a> ${fmt(x.n)}`).join(", ")}</p>\n`;
+	return { status: 200, main: `${top}${chart}${some ? "<p>No message has " +
+	    "all of those words. These have some of them.</p>\n" : ""}` +
+	    `<p class="small">${plural(r.total, "message")}${range}</p>
+${people}<ul class="found">
+${r.found.map((m) => {
 		const l = READING.find((x) => x.list === m.list)!;
+		const n = answers.get(m.id) ?? 0;
 		return `<li><a href="${pathOf(l, m)}">${subjectOf(m)}</a><br>` +
 		    `<span class="who">${esc(m.author)}, ${full(m.sent)}, ` +
-		    `${l.list}</span><br>${extract(m.extract)}</li>`;
+		    `${l.list}${n === 0 ? "" : `, ${plural(n, "answer")}`}` +
+		    `</span><br>${extract(m.extract)}</li>`;
 	}).join("\n")}
 </ul>
-${next < total && next <= MAX_DEPTH ? `<p><a href="/search?` +
-	    `${esc(more.toString())}">More →</a></p>` : ""}` };
+<nav class="turn">${a.skip === 0 ? "<span></span>" :
+	    `<a href="${searchPath(a, { skip: Math.max(0, a.skip - MATCHES) })}">` +
+	    "← Back</a>"}${next < r.total && next <= MAX_DEPTH ?
+	    `<a href="${searchPath(a, { skip: next })}">More →</a>` : ""}</nav>` };
 }
 
 export async function readingPage(url: URL, store: Store, now: number,
@@ -511,11 +685,12 @@ export async function readingPage(url: URL, store: Store, now: number,
 	    page("Not found", `<h1>Not found</h1>\n<p>${why}</p>`, s, 404);
 	const path = url.pathname;
 	if (path === "/" )
-		return page("Antiquery", await front(store, now));
+		return page("Antiquery", await front(store, now), undefined, 200,
+		    false);
 	if (path === "/pipermail" || path === "/pipermail/")
 		return { status: 301, html: "", to: "/" };
 	if (path === "/search") {
-		const r = await searchPage(store, url.searchParams);
+		const r = await searchPage(store, url.searchParams, now);
 		return page("Search", r.main, undefined, r.status, false);
 	}
 	const at = /^\/pipermail\/([a-z0-9-]{1,40})(?:\/(.*))?$/.exec(path);

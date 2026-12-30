@@ -55,7 +55,7 @@ const quoted = (t: Term) =>
     `"${t.text.replace(/"/g, "\"\"")}"${t.prefix ? "*" : ""}`;
 
 export function matchFor(query: string | undefined, from: string | undefined,
-    where: "all" | "subject"): string {
+    where: "all" | "subject", any = false): string {
 	const words = query === undefined ? [] : terms(query);
 	const who = from === undefined ? [] :
 	    terms(from).map((t) => ({ ...t, not: false }));
@@ -68,7 +68,8 @@ export function matchFor(query: string | undefined, from: string | undefined,
 	const parts: string[] = [];
 	const columns = where === "subject" ? "{subject}" : "{subject body}";
 	if (wanted.length > 0)
-		parts.push(`${columns} : (${wanted.map(quoted).join(" AND ")})`);
+		parts.push(`${columns} : (${wanted.map(quoted)
+		    .join(any ? " OR " : " AND ")})`);
 	if (who.length > 0)
 		parts.push(`{author} : (${who.map(quoted).join(" AND ")})`);
 	const not = words.filter((t) => t.not);

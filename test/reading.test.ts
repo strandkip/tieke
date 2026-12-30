@@ -191,6 +191,87 @@ test("addresses that lead elsewhere, or nowhere", async () => {
 	    .status, 429);
 });
 
+test("a search, narrowed", async () => {
+	const x = new World();
+	const e = env({ DB: x.db, ARCHIVE: x.bucket });
+	const find = async (q: string) =>
+	    (await go(`/search?${q}`, e)).text();
+	const count = (page: string) =>
+	    Number(/>([0-9]+) messages?[,<]/.exec(page)?.[1] ?? 0);
+	await put(x, "nsd-users", "2017-03", MARCH.slice(0, 2));
+	await put(x, "nsd-users", "2018-01", [
+	    mail("Ana Anders", "2018-01-01 00:00:00", "keys", "k@example.org",
+	    "zone transfers and keys")]);
+	await put(x, "ldns-users", "2017-12", [
+	    mail("Cy Clone", "2017-12-31 23:59:59", "drill", "l@example.org",
+	    "zone transfers with drill")]);
+	await put(x, "bind-users", "2017-03", [mail("Di Dove",
+	    "2017-03-01 10:00:00", "transfers", "m@example.org", "Not here.")]);
+	const all = await find("q=transfers");
+	assert.equal(count(all), 4);
+	/* How many there are in each list and year, whatever is chosen. */
+	for (const page of [all, await find("q=transfers&list=nsd-users")]) {
+		assert.match(page, /value="nsd-users"[^>]*> nsd-users <span class="who">3</);
+		assert.match(page, /value="ldns-users"[^>]*> ldns-users <span class="who">1</);
+	}
+	assert.match(all, /aria-label="2017: 3 messages"/);
+	assert.match(all, /aria-label="2018: 1 message"/);
+	assert.match(await find("q=transfers&list=nsd-users"),
+	    /aria-label="2017: 2 messages"/);
+	assert.match(all, /Most from <a href="[^"]*by=Ana\+Anders">Ana Anders<\/a> 2/);
+	assert.doesNotMatch(all, /Di Dove|bind-users/);
+	assert.match(all, /nsd-users, 1 answer</);
+	/* A year begins and ends on the second. */
+	assert.equal(count(await find("q=transfers&since=2017&until=2017")), 3);
+	assert.equal(count(await find("q=transfers&since=2018")), 1);
+	assert.equal(count(await find("q=transfers&until=2016")), 0);
+	/* Given backwards, they are turned round. */
+	assert.equal(count(await find("q=transfers&since=2018&until=2017")), 4);
+	assert.equal(count(await find(
+	    "q=transfers&list=ldns-users&list=nsd-users&until=2017")), 3);
+	assert.equal(count(await find("q=transfers&list=bind-users")), 4);
+	assert.equal(count(await find("q=&by=anders")), 2);
+	assert.equal(count(await find("q=transfers&by=clone")), 1);
+	assert.equal(count(await find("q=transfers&in=subject")), 2);
+	/* Some of the words will do, but only if none has them all. */
+	const some = await find("q=why+do+transfers+stop+at+drill");
+	assert.match(some, /These have some of them/);
+	assert.equal(count(some), 4);
+	const both = await find("q=transfers+drill");
+	assert.equal(count(both), 1);
+	assert.doesNotMatch(both, /some of them/);
+	assert.match(await find("q=transfers+drill&list=nsd-users"),
+	    /Nothing found in these[^]*q=transfers\+drill"/);
+	/* Nor does it let on that a list not read here has it. */
+	for (const q of ["nowhere", "here"])
+		assert.match(await find(`q=${q}`), /Nothing found\.</);
+});
+
+test("a search with more than one page", async () => {
+	const x = new World();
+	const e = env({ DB: x.db, ARCHIVE: x.bucket });
+	await put(x, "nsd-users", "2017-03", Array.from({ length: 25 }, (_, i) =>
+	    mail(HOSTILE, `2017-03-05 09:00:${String(i + 10)}`, `s${i}`,
+	    `p${i}@example.org`, "zone")));
+	const first = await (await go("/search?q=zone&sort=oldest", e)).text();
+	assert.match(first, /25 messages, 1 to 20/);
+	const more = /<a href="([^"]*)">More/.exec(first)![1]
+	    .replace(/&amp;/g, "&");
+	const second = await (await go(more, e)).text();
+	assert.match(second, /25 messages, 21 to 25/);
+	assert.match(second, />s24</);
+	assert.doesNotMatch(second, /More →|<script|<b onload/);
+	assert.match(second, /← Back/);
+	await put(x, "ldns-users", "2017-03", [mail("Bo Bright",
+	    "2017-03-06 09:00:00", "t", "t@example.org", "zone")]);
+	const people = await (await go("/search?q=zone", e)).text();
+	assert.match(people, /Most from /);
+	assert.doesNotMatch(people, /<script|<b onload/);
+	const by = await (await go(`/search?q=zone&by=${
+	    encodeURIComponent(HOSTILE)}`, e)).text();
+	assert.doesNotMatch(by, /<script|<b onload/);
+});
+
 const reply = (id: number, msgid: string | null, parent: string | null) =>
     ({ id, msgid, parent }) as Reply;
 const shape = (ms: Reply[]) => threads(ms).map((x) => [x.m.id, x.depth]);
