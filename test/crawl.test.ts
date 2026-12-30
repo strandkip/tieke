@@ -305,13 +305,16 @@ test("a robots.txt that redirects on its own server", async () => {
 	/* Five steps, and no more. */
 	const w = new World();
 	const s = archive();
-	s.answer = () => to("/robots.txt");
+	s.answer = () => to("/rules/x");
 	for (let i = 0; i < 5; i++)
 		assert.equal(await step(crawl(w, s, now + i * MIN)),
 		    "robots.txt redirects");
 	assert.match(await step(crawl(w, s, now + 5 * MIN)), /^stopped: /);
 	assert.equal(await step(crawl(w, s, now + 6 * MIN)), "paused");
 	assert.equal(s.asked.length, 6);
+	/* The pause outlasts the way it had come: it begins again. */
+	await step(crawl(w, s, now + 65 * MIN));
+	assert.equal(s.paths().at(-1), robots);
 });
 
 test("no robots.txt that can be read, no crawl", async () => {

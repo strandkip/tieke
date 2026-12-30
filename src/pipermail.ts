@@ -32,7 +32,7 @@
 import { clean, decodeWords, entities } from "./text.ts";
 
 /* Raise this when the reading changes: every month is indexed again. */
-export const PARSER = 1;
+export const PARSER = 2;
 
 export interface Message {
 	/* Its place in the month's file, from 1: part of its ID here. */
