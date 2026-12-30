@@ -7,7 +7,8 @@ does, on mailing lists that agents seldom find. It runs on Cloudflare
 Workers.
 
 The tīeke, or saddleback, is a New Zealand bird. In Māori tradition it
-guards ancient treasure.
+guards ancient treasure. Here, the treasure is decades of old mail about
+the DNS.
 
 ## What it does
 
