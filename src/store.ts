@@ -57,6 +57,15 @@ export type Brief = Omit<Row, "body" | "msgid" | "parent">;
 const BRIEF = "m.id, m.list, m.month, m.seq, m.page, m.sent, m.author, " +
     "m.address, m.subject";
 
+/* A server's robots.txt, when it was read, and how far we have got. */
+export interface Robots {
+	text: string;
+	at: number;
+	/* Where it has redirected us, still to be asked, and how many times. */
+	to?: string;
+	hops?: number;
+}
+
 export interface Pause {
 	until: number;
 	failures: number;
@@ -182,13 +191,12 @@ export class Store {
 		return this.set("lease", 0);
 	}
 
-	async robots(origin: string):
-	    Promise<{ text: string; at: number } | null> {
+	async robots(origin: string): Promise<Robots | null> {
 		return this.get(`robots ${origin}`);
 	}
 
-	setRobots(origin: string, text: string, at: number): Promise<void> {
-		return this.set(`robots ${origin}`, { text, at });
+	setRobots(origin: string, r: Robots): Promise<void> {
+		return this.set(`robots ${origin}`, r);
 	}
 
 	/* Each server has its own: one in trouble does not stop the rest. */

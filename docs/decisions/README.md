@@ -11,7 +11,8 @@ why.
 | [0003](0003-tests-on-plain-node.md) | Tests on plain Node.js, with its SQLite | Accepted |
 | [0004](0004-as112-ops.md) | as112-ops | Accepted |
 | [0005](0005-lists-on-other-servers.md) | Lists on other servers | Accepted |
-| [0006](0006-ripe-dns-wg.md) | RIPE's dns-wg, from Mailman 3 | Proposed |
+| [0006](0006-ripe-dns-wg.md) | RIPE's dns-wg, from Mailman 3 | Accepted |
+| [0007](0007-powerdns-knot-opendnssec.md) | PowerDNS's, Knot DNS's and OpenDNSSEC's lists | Proposed |
 
 A proposed decision is accepted when the maintainer merges the pull
 request that brings it.

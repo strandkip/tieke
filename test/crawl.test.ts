@@ -264,10 +264,68 @@ test("robots.txt is obeyed, and read again each hour", async () => {
 	assert.equal(s2.paths()[2], robots);
 });
 
+test("a robots.txt that redirects on its own server", async () => {
+	const robots = `${ORIGIN}/robots.txt`;
+	const to = (location: string) => new Response("", { status: 302,
+	    headers: { location } });
+	const now = at("2026-12-10 12:00");
+	const world = (rules: string) => {
+		const w = new World();
+		const s = archive();
+		const real = { url: `${ORIGIN}/rules/2` };
+		s.files.set(real.url, { body: rules });
+		const f = async (url: string, init: RequestInit) => {
+			const r = await s.fetch(url, init);
+			return url === robots ? to("/rules/1") :
+			    url === `${ORIGIN}/rules/1` ? to("2") : r;
+		};
+		return { w, s, go: (t: number) =>
+		    step({ ...crawl(w, s, t), fetch: f }) };
+	};
+	/* A step a run, and nothing else until the end of them. */
+	const a = world("");
+	assert.equal(await a.go(now), "robots.txt redirects");
+	assert.equal(await a.go(now + MIN), "robots.txt redirects");
+	assert.equal(await a.go(now + 2 * MIN), "robots.txt read");
+	await a.go(now + 3 * MIN);
+	assert.deepEqual(a.s.paths(), [robots, `${ORIGIN}/rules/1`,
+	    `${ORIGIN}/rules/2`, "2026-December.txt.gz"]);
+	/* An hour on, it begins again from the beginning. */
+	await a.go(now + 62 * MIN);
+	assert.equal(a.s.paths().at(-1), robots);
+	/* So it does if it was left half way. */
+	await a.go(now + 180 * MIN);
+	assert.equal(a.s.paths().at(-1), robots);
+	/* What it finds there is obeyed. */
+	const b = world("User-agent: *\nDisallow: /pipermail/");
+	for (let i = 0; i < 3; i++)
+		await b.go(now + i * MIN);
+	assert.match(await b.go(now + 3 * MIN), /closes .* to us/);
+	assert.equal(b.s.asked.length, 3);
+	/* Five steps, and no more. */
+	const w = new World();
+	const s = archive();
+	s.answer = () => to("/rules/x");
+	for (let i = 0; i < 5; i++)
+		assert.equal(await step(crawl(w, s, now + i * MIN)),
+		    "robots.txt redirects");
+	assert.match(await step(crawl(w, s, now + 5 * MIN)), /^stopped: /);
+	assert.equal(await step(crawl(w, s, now + 6 * MIN)), "paused");
+	assert.equal(s.asked.length, 6);
+	/* The pause outlasts the way it had come: it begins again. */
+	await step(crawl(w, s, now + 65 * MIN));
+	assert.equal(s.paths().at(-1), robots);
+});
+
 test("no robots.txt that can be read, no crawl", async () => {
 	for (const answer of [() => new Response("", { status: 503 }),
 	    () => new Response("", { status: 301,
 	    headers: { location: "https://elsewhere.example/" } }),
+	    () => new Response("", { status: 302,
+	    headers: { location: "http://lists.example.org/robots.txt" } }),
+	    () => new Response("", { status: 302 }),
+	    () => new Response("", { status: 302,
+	    headers: { location: "https://" } }),
 	    () => new Response("x".repeat(600 * 1024)),
 	    () => { throw new TypeError("no route"); }]) {
 		const w = new World();

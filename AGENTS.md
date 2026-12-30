@@ -42,10 +42,11 @@ more than its speed.
 
 ## Rules learnt so far
 
-- At most one request a minute to each server, robots.txt included, and robots.txt before
-  anything else. `/crawler` makes promises to the people whose servers we
-  visit: change it, `src/crawl.ts` and decisions 0002 and 0005 together.
-- Redirects are never followed: robots.txt was asked about one host.
+- At most one request a minute to each server, robots.txt included, and
+  robots.txt before anything else. `/crawler` makes promises to the people whose servers we
+  visit: change it, `src/crawl.ts` and decisions 0002, 0005 and 0007 together.
+- Redirects are never followed, since robots.txt was asked about one host,
+  but for robots.txt's own, on the same server (decision 0007).
 - Never commit real mail, or a real correspondent's name or address, in
   tests or anywhere else. `test/world.ts` is all made up.
 - Never put a client's search, or anything about a client, in a log or

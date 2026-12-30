@@ -32,13 +32,16 @@ import { addHashes, parseExport } from "./hyperkitty.ts";
 import { addPages, parseIndex, parseMonth, PARSER } from "./pipermail.ts";
 import { allowed, MAX_ROBOTS, TOKEN } from "./robots.ts";
 import { originOf, type Source, SOURCES } from "./sources.ts";
-import { gunzip, type MonthRow, readCapped, type Store } from "./store.ts";
+import { gunzip, type MonthRow, readCapped, type Robots, type Store } from
+    "./store.ts";
 
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
 
 /* robots.txt is read before each run, and each hour of a long one. */
 export const ROBOTS_AGE = HOUR;
+/* RFC 9309 section 2.3.1.2 asks for five at least. */
+export const MAX_HOPS = 5;
 /* When past months are asked for again: removals reach us that way. */
 export const RECHECK = 365 * DAY;
 /* 04:30 UTC, about an hour after OARC's server makes the files. */
@@ -170,8 +173,21 @@ async function get(c: Crawl, url: string, max: number,
 	return { status: r.status, headers: r.headers, body };
 }
 
-async function robots(c: Crawl, origin: string): Promise<void> {
-	const url = `${origin}/robots.txt`;
+/* Where an answer redirects to, if that is on the same server. */
+function redirect(location: string | null, from: string): string | null {
+	if (location === null || !URL.canParse(location, from))
+		return null;
+	const to = new URL(location, from);
+	return to.origin === new URL(from).origin ? to.href : null;
+}
+
+/*
+ * One request for a server's robots.txt: for the file itself or, where
+ * `was` says that it has redirected us, for the next address.
+ */
+async function robots(c: Crawl, origin: string, was: Robots | null):
+    Promise<string> {
+	const url = was?.to ?? `${origin}/robots.txt`;
 	let r;
 	try {
 		r = await get(c, url, MAX_ROBOTS);
@@ -181,13 +197,20 @@ async function robots(c: Crawl, origin: string): Promise<void> {
 	}
 	/* RFC 9309 section 2.3.1.3: none there means nothing is closed. */
 	if (r.status >= 400)
-		await c.store.setRobots(origin, "", c.now);
+		await c.store.setRobots(origin, { text: "", at: c.now });
 	/* A 204 is an empty file, which closes nothing. */
 	else if (r.status >= 200 && r.status < 300)
-		await c.store.setRobots(origin,
-		    new TextDecoder().decode(r.body), c.now);
-	else
-		throw new Stop(`${url}: HTTP ${r.status}`);
+		await c.store.setRobots(origin, {
+			text: new TextDecoder().decode(r.body), at: c.now });
+	else {
+		const to = redirect(r.headers.get("location"), url);
+		const hops = (was?.hops ?? 0) + 1;
+		if (to === null || hops > MAX_HOPS)
+			throw new Stop(`${url}: HTTP ${r.status}`);
+		await c.store.setRobots(origin, { text: "", at: c.now, to, hops });
+		return "robots.txt redirects";
+	}
+	return "robots.txt read";
 }
 
 async function fetchText(c: Crawl, t: Task, url: string): Promise<string> {
@@ -333,10 +356,10 @@ async function ask(c: Crawl, origin: string, sources: Source[]):
 		const path = url.slice(origin.length);
 		try {
 			const r = await c.store.robots(origin);
-			if (r === null || c.now - r.at >= ROBOTS_AGE) {
-				await robots(c, origin);
-				return "robots.txt read";
-			}
+			if (r === null || c.now - r.at >= ROBOTS_AGE)
+				return await robots(c, origin, null);
+			if (r.to !== undefined)
+				return await robots(c, origin, r);
 			if (!allowed(r.text, path))
 				throw new Stop(`${origin}/robots.txt closes ` +
 				    `${path} to us`, DAY);

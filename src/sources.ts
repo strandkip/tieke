@@ -70,6 +70,23 @@ export const SOURCES: Source[] = [
 	    about: "the RIPE DNS working group's list",
 	    base: "https://mailman.ripe.net/archives/list/dns-wg@ripe.net/",
 	    first: "1992-06" },
+	{ number: 9, list: "pdns-users",
+	    about: "PowerDNS's list for users of its name servers",
+	    base: "https://mailman.powerdns.com/pipermail/pdns-users/",
+	    first: "2003-02" },
+	{ number: 10, list: "dnsdist",
+	    about: "PowerDNS's list about its load balancer, dnsdist",
+	    base: "https://mailman.powerdns.com/pipermail/dnsdist/",
+	    first: "2015-08" },
+	{ number: 11, list: "knot-dns-users", kind: "hyperkitty",
+	    about: "CZ.NIC's list for users of Knot DNS",
+	    base: "https://lists.nic.cz/hyperkitty/list/" +
+	    "knot-dns-users@lists.nic.cz/",
+	    first: "2011-11" },
+	{ number: 12, list: "opendnssec-user",
+	    about: "for users of OpenDNSSEC, at NLnet Labs",
+	    base: "https://lists.nlnetlabs.nl/pipermail/opendnssec-user/",
+	    first: "2009-07" },
 ];
 
 export const originOf = (s: Source): string => new URL(s.base).origin;

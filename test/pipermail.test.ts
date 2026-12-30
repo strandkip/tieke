@@ -82,13 +82,13 @@ test("a very long message is cut", () => {
 	assert.match(m.body, /\[cut here/);
 });
 
-test("the date index, in the order of its numbers", () => {
+test("the date index, in the order it lists them", () => {
 	const es = parseIndex(indexOf([NOV[1]], 9) + indexOf([NOV[0]], 8));
 	assert.deepEqual(es, [
-		{ page: "000008", author: "Ana Anders",
-		    subject: "Resolvers and NSEC3" },
 		{ page: "000009", author: "Cy Clone",
-		    subject: "Anycast & <drains>" }]);
+		    subject: "Anycast & <drains>" },
+		{ page: "000008", author: "Ana Anders",
+		    subject: "Resolvers and NSEC3" }]);
 });
 
 const many = (n: number) => Array.from({ length: n }, (_, i) =>
@@ -115,6 +115,26 @@ test("pages when the index has more, or fewer", () => {
 	assert.deepEqual(run(all, whole.replace("Subject 3", "S?bject")),
 	    [1, 2, 3, 4, 5, 6]);
 	assert.deepEqual(run(all, ""), [null, null, null, null, null, null]);
+});
+
+test("pages when the index lists them out of order", () => {
+	const [a, b, c, d] = many(4);
+	const line = (m: typeof a, page: number) => indexOf([m], page);
+	const index = line(a, 4) + line(b, 1) + line(c, 3) + line(d, 2);
+	const run = (text: typeof a[]) => {
+		const ms = parseMonth(textOf(text));
+		addPages(ms, parseIndex(index));
+		return ms.map((m) => m.page === null ? null : Number(m.page));
+	};
+	/* The text file is in the order of the list, as PowerDNS's are. */
+	assert.deepEqual(run([a, b, c, d]), [4, 1, 3, 2]);
+	/* Or in the order of the numbers, as others' are. */
+	assert.deepEqual(run([b, d, c, a]), [1, 2, 3, 4]);
+	/* In neither, and then the ends do not get each other's pages. */
+	const ms = parseMonth(textOf([d, b, c, a]));
+	addPages(ms, parseIndex(indexOf([a, b, c, d], 1)));
+	assert.deepEqual(ms.map((m) => m.page), [null, "000002", "000003",
+	    null]);
 });
 
 test("own words leave out what is quoted", () => {

@@ -1,6 +1,6 @@
 # 0006. RIPE's dns-wg, from Mailman 3
 
-- **Status:** Proposed. Joe asked for the list, and decided to go ahead on
+- **Status:** Accepted. Joe asked for the list, and decided to go ahead on
   the reading of RIPE NCC's terms below (30 December 2026)
 - **Recorded:** 30 December 2026
 

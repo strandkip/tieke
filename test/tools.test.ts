@@ -284,7 +284,7 @@ test("the lists are told apart, and their archives are ones we can read",
 	for (const s of SOURCES) {
 		assert.match(s.list, /^[a-z0-9-]{1,40}$/);
 		assert.match(s.base, s.kind === "hyperkitty" ?
-		    /^https:\/\/[a-z.-]+\/archives\/list\/[a-z0-9-]+@[a-z.-]+\/$/ :
+		    /^https:\/\/[a-z.-]+\/(archives|hyperkitty)\/list\/[a-z0-9-]+@[a-z.-]+\/$/ :
 		    new RegExp(`^https://[a-z.-]+/pipermail/${s.list}/$`));
 		assert.ok(monthsOf(s, now).length > 100);
 		assert.equal(monthsOf(s, now).at(-1), s.last ?? "2026-12");

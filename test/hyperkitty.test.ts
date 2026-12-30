@@ -97,7 +97,7 @@ test("an export: how a body is encoded, and what is attached", () => {
 	    "(text/plain)]");
 	assert.match(body(part(PLAIN, "7bit", ""), html), /attachment\.html/);
 	/* Only so much of a very long one is decoded, and it is still read. */
-	for (const [encoding, line] of [["base64", `${btoa("a".repeat(54))}\n`],
+	for (const [encoding, line] of [["base64", `${btoa("a".repeat(42))}\n`],
 	    ["quoted-printable", `${"=61".repeat(24)}=\n`]]) {
 		const long = body(part(PLAIN, encoding,
 		    line.repeat(6_000_000 / line.length)));
