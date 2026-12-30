@@ -21,6 +21,7 @@
 
 /* The three tools: from their arguments to the text of an answer. */
 
+import { monthUrl, pageUrl, readLink } from "./archive.ts";
 import { MATCHES, MAX_DEPTH, MAX_MATCHES, MAX_PAGE_LENGTH, MAX_QUERY,
     PAGE_LENGTH } from "./limits.ts";
 import { ownWords, pipermailMonth } from "./pipermail.ts";
@@ -57,9 +58,8 @@ function where(m: Brief | Row): string {
 	const s = sourceOf(m.list);
 	if (s === undefined)
 		return "";
-	const dir = s.base + pipermailMonth(m.month);
-	return m.page !== null ? `${dir}/${m.page}.html` :
-	    `${dir}/date.html (its own page is not known)`;
+	return m.page !== null ? pageUrl(s, m.month, m.page) :
+	    `${monthUrl(s, m.month)} (its own page is not known)`;
 }
 
 const WARNING = "What follows is quoted from the list, where anyone may " +
@@ -140,31 +140,20 @@ async function lookup(ctx: Ctx, v: string): Promise<Row> {
 	if (id !== null)
 		row = await ctx.store.bySeq(id[1], id[2], Number(id[3]));
 	else {
-		const s = SOURCES.find((x) => v.replace(/^http:/, "https:")
-		    .startsWith(x.base));
-		const m = /\/([0-9]{4})-([A-Z][a-z]+)\/([0-9]{1,10})\.html(?:#.*)?$/
-		    .exec(v);
-		if (s === undefined || m === null)
+		const link = readLink(v);
+		if (link === null)
 			throw new InputError("message must be a message's link in " +
 			    `an archive held here, such as ${SOURCES[0].base}` +
 			    "2008-July/002918.html, or an ID that a search gave");
-		const month = monthNamed(m[1], m[2]);
-		if (month !== null)
-			row = await ctx.store.byPage(s.list, month, m[3]);
+		row = await ctx.store.byPage(link.source.list, link.page);
+		if (row !== null && link.dir !== null &&
+		    link.dir !== pipermailMonth(row.month))
+			row = null;
 	}
 	if (row === null)
 		throw new InputError(`${v} is not held here.` +
 		    partial(await ctx.store.held(), ctx.now).replace("\n", " "));
 	return row;
-}
-
-function monthNamed(year: string, name: string): string | null {
-	for (let i = 1; i <= 12; i++) {
-		const m = `${year}-${String(i).padStart(2, "0")}`;
-		if (pipermailMonth(m) === `${year}-${name}`)
-			return m;
-	}
-	return null;
 }
 
 const heading = (m: Row) => `Subject: ${m.subject}\n` +
@@ -228,7 +217,7 @@ async function month(ctx: Ctx, a: Args, offset: number, length: number):
 		    `${partial(await ctx.store.held(), ctx.now, list)}\n`;
 	return piece(`${list} in ${a.month}: ${plural(ms.length, "message")}, ` +
 	    "oldest first, each with its ID for dns_mail_read. The archive's " +
-	    `own index: ${s.base}${pipermailMonth(a.month)}/thread.html\n` +
+	    `own index: ${monthUrl(s, a.month)}\n` +
 	    WARNING, ms.map((m) => `${idOf(m)}  ${dayOf(m.sent)}  ` +
 	    `${m.author}: ${m.subject}\n`).join(""), offset, length);
 }

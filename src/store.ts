@@ -242,17 +242,24 @@ export class Store {
 		    .bind(why, list, month).run();
 	}
 
-	/* A new text file: its index is wanted, then it can be indexed. */
+	/*
+	 * A new text file. It can be indexed once its date index is here, or
+	 * at once if it has none.
+	 */
 	async putText(list: string, month: string, body: Uint8Array,
 	    o: { checked: number; modified: string | null;
-	    etag: string | null }): Promise<void> {
+	    etag: string | null }, paged = true): Promise<void> {
 		await this.r2.put(textKey(list, month), body);
 		await this.db.prepare("INSERT INTO months (list, month, checked, " +
-		    "modified, etag, index_due) VALUES (?, ?, ?, ?, ?, 1) " +
+		    "modified, etag, index_due, parser) " +
+		    "VALUES (?1, ?2, ?3, ?4, ?5, ?6, -?6) " +
 		    "ON CONFLICT (list, month) DO UPDATE SET " +
 		    "checked = excluded.checked, modified = excluded.modified, " +
-		    "etag = excluded.etag, index_due = 1")
-		    .bind(list, month, o.checked, o.modified, o.etag).run();
+		    "etag = excluded.etag, index_due = ?6, " +
+		    "parser = iif(?6, parser, 0), " +
+		    "problem = iif(?6, problem, NULL)")
+		    .bind(list, month, o.checked, o.modified, o.etag,
+		    paged ? 1 : 0).run();
 	}
 
 	async putIndex(list: string, month: string, body: Uint8Array):
@@ -403,10 +410,9 @@ export class Store {
 		    .first<Row>();
 	}
 
-	async byPage(list: string, month: string, page: string):
-	    Promise<Row | null> {
+	async byPage(list: string, page: string): Promise<Row | null> {
 		return this.db.prepare("SELECT * FROM messages WHERE list = ? " +
-		    "AND month = ? AND page = ?").bind(list, month, page)
+		    "AND page = ?").bind(list, page)
 		    .first<Row>();
 	}
 

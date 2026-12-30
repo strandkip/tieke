@@ -17,6 +17,9 @@ nobody can reach through tīeke.
        WHERE list = 'dns-operations' AND month = '2008-07'
        AND page = '002918';
 
+   For one of RIPE's, `.../message/HASH/`, the page is the hash, and the
+   month can be left out.
+
 3. Withhold it, and have its month indexed again, which happens within a
    minute or two:
 

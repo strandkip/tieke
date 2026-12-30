@@ -29,10 +29,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addPages, ownWords, parseIndex, parseMonth } from
     "../src/pipermail.ts";
+import { parseExport } from "../src/hyperkitty.ts";
 import { allowed } from "../src/robots.ts";
 import { InputError } from "../src/text.ts";
 import { read, search } from "../src/tools.ts";
-import { DEC, indexOf, NOV, OCT, textOf, World } from "./world.ts";
+import { DEC, exportOf, indexOf, NOV, OCT, part, textOf, World } from "./world.ts";
 
 const ROUNDS = Number(process.env.TIEKE_FUZZ ?? "400");
 const SEED = Number(process.env.TIEKE_SEED ?? Date.now() % 1e9);
@@ -44,7 +45,8 @@ function rnd(n: number): number {
 const BITS = ["\n", "\nFrom ", "From: ", "Subject: ", "=?utf-8?B?", "?=",
     "=?x?Q?=ZZ?=", "Message-ID: <", ">", "<LI><A HREF=\"", "&#x110000;",
     "&#0;", "&amp", "\0", "\ud800", "\u202e", "*", "$", "\"", "-", "%",
-    "References: ", "In-Reply-To: <a1@example.org>\n", "User-agent: *\n",
+    "References: ", "--===============0343857246315408806==\n",
+    "\n\n", "=C3", "=\n", "boundary=\"", "Content-Type: ", "In-Reply-To: <a1@example.org>\n", "User-agent: *\n",
     "Disallow: /", "é", " ", "9999999999", "(", ")", "Date: x\n", "\r"];
 
 function damage(s: string): string {
@@ -62,13 +64,18 @@ test(`the parsers never throw (seed ${SEED})`, () => {
 	const all = [...OCT, ...NOV, ...DEC];
 	const text = textOf(all);
 	const index = indexOf(all, 1);
+	const mbox = exportOf(all.map((m, i) => ({ ...m, parts: i % 2 ? undefined :
+	    [part("text/plain; charset=\"utf-8\"", i % 4 ? "base64" :
+	    "quoted-printable", i % 4 ? "aGVsbG8=" : "caf=C3=A9 =\nx"),
+	    part("image/png", "base64", "AAAA",
+	    "Content-Disposition: attachment; filename=\"a.png\"\n")] })));
 	for (let i = 0; i < ROUNDS; i++) {
 		const ms = parseMonth(damage(text));
 		addPages(ms, parseIndex(damage(index)));
 		const pages = ms.map((m) => m.page).filter((p) => p !== null);
 		assert.equal(new Set(pages).size, pages.length);
 		assert.equal(new Set(ms.map((m) => m.seq)).size, ms.length);
-		for (const m of ms) {
+		for (const m of [...ms, ...parseExport(damage(mbox))]) {
 			assert.ok(Number.isFinite(m.sent));
 			assert.doesNotMatch(m.subject + m.author, /[\0-\x1f\x7f]/);
 			ownWords(m.body);
@@ -100,12 +107,18 @@ test("nothing makes the parsers slow", () => {
 	const n = 300_000;
 	for (const s of [" ", "=?", "=?a?Q?", "\n", "\n>", "From ", "(", "<",
 	    "&", "&#", "\nFrom a  Mon Oct  5 09:00:00 2026\n", "<LI>",
-	    "<LI><A HREF=\"000001.html\">x", "\t\n", "a "]) {
+	    "<LI><A HREF=\"000001.html\">x", "\t\n", "a ", "=", "=C3", "= ",
+	    "--b\n", "--b\n\n", "name=\"", "charset="]) {
 		const long = s.repeat(Math.ceil(n / s.length));
 		const t = Date.now();
 		parseMonth(`From a  Mon Oct  5 09:00:00 2026\nSubject: ${long}` +
 		    `\nFrom: ${long}\n\n${long}`);
 		ownWords(long);
+		for (const e of ["quoted-printable", "base64"])
+			parseExport(`From a@b Mon Oct  5 09:00:00 2026\nFrom: ${long}\n` +
+			    `Content-Type: multipart/mixed; boundary="b"\n\n--b\n` +
+			    `Content-Type: text/plain; ${long}\n` +
+			    `Content-Transfer-Encoding: ${e}\n\n${long}\n--b--\n`);
 		addPages(parseMonth(textOf(OCT)), parseIndex(long));
 		const took = Date.now() - t;
 		assert.ok(took < 3000, `${JSON.stringify(s)} took ${took} ms`);

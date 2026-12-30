@@ -17,12 +17,14 @@ guards ancient treasure.
 | `dns_mail_read` | One message, by its link or its ID, with an outline of its thread; the whole thread, without what the messages quote from each other; or a list's month. |
 | `dns_mail_lists` | The lists held, the dates each covers, and when its archive was last asked for news. |
 
-It holds seven lists:
+It holds eight lists:
 
 - [dns-operations](https://lists.dns-oarc.net/pipermail/dns-operations/),
   DNS-OARC's public list for DNS operators, from February 2006;
 - [as112-ops](https://lists.dns-oarc.net/pipermail/as112-ops/), for the
   operators of AS112's anycast DNS servers, from December 2006;
+- [dns-wg](https://mailman.ripe.net/archives/list/dns-wg@ripe.net/), the
+  RIPE DNS working group's list, from June 1992;
 - [bind-users](https://lists.isc.org/pipermail/bind-users/), ISC's list
   for users of BIND 9, from 1999;
 - [unbound-users](https://lists.nlnetlabs.nl/pipermail/unbound-users/),

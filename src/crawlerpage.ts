@@ -35,14 +35,15 @@ const RULES = [
 	"It reads robots.txt before each run, and again each hour of a long " +
 	    "one, and does what it says (RFC 9309). If robots.txt cannot be " +
 	    "read, it stops.",
-	"It fetches each past month's text file and date index once. Once a " +
-	    "year it asks whether the text file has changed, with " +
-	    "If-Modified-Since, so that messages removed from the archive " +
-	    "are removed here too.",
+	"It fetches each past month's messages once, as one file, and for a " +
+	    "Mailman 2 archive the month's date index. Once a year it asks " +
+	    "for the file again, if it has changed, so that messages removed " +
+	    "from the archive are removed here too. A Mailman 3 server does " +
+	    "not say whether it has, so from there it is fetched again.",
 	"It asks for the current month's file once a day, unless the list " +
 	    "has closed, and for the " +
 	    "previous month's in the first three days of a month, again " +
-	    "only if it has changed.",
+	    "only if it has changed, where the server can say so.",
 	"If the server answers 429 or 5xx, or not at all, it waits an hour, " +
 	    "then two, up to a day, or as long as Retry-After asks.",
 	"Searches are answered from our own copy, and never reach the " +
