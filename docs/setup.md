@@ -80,6 +80,10 @@ when it is merged:
 - `yes`: everybody, search engines included. Only once the lists' owners
   have agreed.
 
+`ASKS_PER_DAY`, there too, is how many questions the model answers in a day,
+for everybody together (decision 0011). `0` turns questions off. Workers AI
+needs nothing set up in the dashboard.
+
 ## Stopping the crawler
 
 In the `tieke` Worker, **Settings**, **Trigger events**, delete the cron

@@ -45,6 +45,12 @@
 			"name": "SEARCH_LIMITER",
 			"namespace_id": "1172",
 			"simple": { "limit": 30, "period": 60 }
+		},
+		// Questions on the pages for reading: ASKS_PER_MINUTE.
+		{
+			"name": "ASK_LIMITER",
+			"namespace_id": "1173",
+			"simple": { "limit": 5, "period": 60 }
 		}
 	],
 	// The pages for people to read the archives in (src/reading.ts), on
@@ -52,8 +58,13 @@
 	// but closed to robots and announced nowhere, "yes" is open.
 	"vars": {
 		"READING_HOST": "antiquery.org",
-		"READING_OPEN": "unlisted"
+		"READING_OPEN": "unlisted",
+		// Questions a day, from everybody together: what the model can
+		// cost (decision 0011). "0" turns them off.
+		"ASKS_PER_DAY": "50"
 	},
+	// Workers AI, for questions (src/ask.ts).
+	"ai": { "binding": "AI" },
 	// The largest month takes well under a second to index.
 	"limits": { "cpu_ms": 30000 }
 }

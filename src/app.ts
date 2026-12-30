@@ -21,10 +21,12 @@
 
 /* HTTP routing, rate limiting and the request body limit. */
 
+import type { Ai } from "./ask.ts";
 import { clientKey } from "./client.ts";
 import { crawlerHtml, crawlerText } from "./crawlerpage.ts";
-import { readingPage } from "./reading.ts";
-import { BATCH_MAX, MAX_BODY, SEARCHES_PER_MINUTE } from "./limits.ts";
+import { askPage, type Asking, readingPage } from "./reading.ts";
+import { BATCH_MAX, MAX_ASK, MAX_BODY, SEARCHES_PER_MINUTE } from
+    "./limits.ts";
 import { handleRpc, VERSION } from "./mcp.ts";
 import { aboutHtml, aboutText, wantsHtml } from "./page.ts";
 import { readCapped, Store } from "./store.ts";
@@ -42,6 +44,10 @@ export interface Env {
 	/* Workers rate limiting bindings; absent in tests. */
 	LIMITER?: RateLimit;
 	SEARCH_LIMITER?: RateLimit;
+	ASK_LIMITER?: RateLimit;
+	/* Workers AI, and how many questions a day; without both, none. */
+	AI?: Ai;
+	ASKS_PER_DAY?: string;
 	/* The host name of the pages for reading; none if it is not set. */
 	READING_HOST?: string;
 	/* Who may read them: "no" (nobody), "unlisted" or "yes". */
@@ -78,7 +84,8 @@ async function reading(req: Request, url: URL, env: Env, now: number):
 		"content-type": "text/html; charset=utf-8",
 		"content-security-policy": CSP.replace("form-action 'none'",
 		    "form-action 'self'"),
-		"referrer-policy": "no-referrer",
+		/* Not no-referrer, or a browser hides the origin of our form. */
+		"referrer-policy": "same-origin",
 		"cache-control": open ? "public, max-age=300" : "private, no-store",
 	};
 	if (!open)
@@ -86,19 +93,35 @@ async function reading(req: Request, url: URL, env: Env, now: number):
 	const plain = (status: number, text: string, more = {}) =>
 	    new Response(text, { status, headers: { ...headers,
 	    "content-type": "text/plain; charset=utf-8", ...more } });
-	if (req.method !== "GET" && req.method !== "HEAD")
+	const most = Number(env.ASKS_PER_DAY ?? "0");
+	const asks = env.AI !== undefined && most >= 1;
+	const asking = asks && url.pathname === "/ask" && req.method === "POST";
+	if (!asking && req.method !== "GET" && req.method !== "HEAD")
 		return plain(405, "method not allowed\n",
 		    { allow: "GET, HEAD" });
 	if (!open && env.READING_OPEN !== "unlisted")
 		return plain(403, "not open yet\n");
 	const key = clientKey(req.headers.get("cf-connecting-ip"));
-	const limiter = url.pathname === "/search" ? env.SEARCH_LIMITER :
-	    env.LIMITER;
+	const limiter = asking ? env.ASK_LIMITER :
+	    url.pathname === "/search" ? env.SEARCH_LIMITER : env.LIMITER;
 	if (limiter && !(await limiter.limit({ key })).success)
 		return plain(429, "too many requests; try again in a minute\n",
 		    { "retry-after": "60" });
-	const page = await readingPage(url, new Store(env.DB, env.ARCHIVE), now,
-	    open);
+	const store = new Store(env.DB, env.ARCHIVE);
+	let page;
+	if (asking) {
+		/* Only from our own form: another site's could spend the day's. */
+		if (req.headers.get("origin") !== url.origin)
+			return plain(403, "ask from the page itself\n");
+		const body = await readCapped(req.body, MAX_ASK);
+		if (body === null)
+			return plain(413, "too long\n");
+		headers["cache-control"] = "private, no-store";
+		const with_: Asking = { ai: env.AI!, most };
+		page = await askPage(new URLSearchParams(
+		    new TextDecoder().decode(body)), store, now, open, with_);
+	} else
+		page = await readingPage(url, store, now, open, asks);
 	if (page.to !== undefined)
 		return new Response(null, { status: 301, headers: { ...headers,
 		    location: page.to } });
