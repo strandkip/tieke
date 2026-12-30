@@ -17,12 +17,20 @@ guards ancient treasure.
 | `dns_mail_read` | One message, by its link or its ID, with an outline of its thread; the whole thread, without what the messages quote from each other; or a list's month. |
 | `dns_mail_lists` | The lists held, the dates each covers, and when its archive was last asked for news. |
 
-It holds two lists so far, both hosted by DNS-OARC:
+It holds seven lists:
 
 - [dns-operations](https://lists.dns-oarc.net/pipermail/dns-operations/),
-  its public list for DNS operators, from February 2006;
+  DNS-OARC's public list for DNS operators, from February 2006;
 - [as112-ops](https://lists.dns-oarc.net/pipermail/as112-ops/), for the
-  operators of AS112's anycast DNS servers, from December 2006.
+  operators of AS112's anycast DNS servers, from December 2006;
+- [bind-users](https://lists.isc.org/pipermail/bind-users/), ISC's list
+  for users of BIND 9, from 1999;
+- [unbound-users](https://lists.nlnetlabs.nl/pipermail/unbound-users/),
+  [nsd-users](https://lists.nlnetlabs.nl/pipermail/nsd-users/),
+  [ldns-users](https://lists.nlnetlabs.nl/pipermail/ldns-users/) and
+  [dnssec-trigger](https://lists.nlnetlabs.nl/pipermail/dnssec-trigger/),
+  NLnet Labs' lists for users of its software, from 2003 until they
+  closed in 2026.
 
 Searches are answered from tīeke's own index and never reach the
 archive's server. The design and its reasons are in
@@ -31,15 +39,15 @@ archive's server. The design and its reasons are in
 ## The crawler
 
 The copy is kept up to date by a crawler that makes at most one request
-a minute, does what robots.txt says, and says who it is.
+a minute to each server, does what robots.txt says, and says who it is.
 https://tieke.mcp.strandkip.nl/crawler says what it fetches, how often,
 and how to turn it away.
 
 The messages belong to the people who wrote them. tīeke is not run by
-DNS-OARC. A message that is removed from the archive goes from here too
-when its month is next checked, which can take a year for an old one. To
-have one taken out sooner, ask as below; [docs/removals.md](docs/removals.md)
-says how it is done.
+those who run the lists. A message that is removed from its archive goes
+from here too when its month is next checked, which can take a year for
+an old one. To have one taken out sooner, ask as below;
+[docs/removals.md](docs/removals.md) says how it is done.
 
 ## Using it
 

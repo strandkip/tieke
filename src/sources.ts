@@ -30,6 +30,8 @@ export interface Source {
 	base: string;
 	/* Its first month, YYYY-MM. */
 	first: string;
+	/* Its last, if it has closed: it is not asked for news any more. */
+	last?: string;
 }
 
 export const SOURCES: Source[] = [
@@ -41,7 +43,30 @@ export const SOURCES: Source[] = [
 	    about: "for operators of AS112's anycast DNS servers, at DNS-OARC",
 	    base: "https://lists.dns-oarc.net/pipermail/as112-ops/",
 	    first: "2006-12" },
+	/* A few messages with impossible dates are filed before 1999. */
+	{ number: 3, list: "bind-users",
+	    about: "ISC's list for users of BIND 9",
+	    base: "https://lists.isc.org/pipermail/bind-users/",
+	    first: "1999-01" },
+	{ number: 4, list: "unbound-users",
+	    about: "NLnet Labs' list for users of Unbound, closed in 2026",
+	    base: "https://lists.nlnetlabs.nl/pipermail/unbound-users/",
+	    first: "2007-11", last: "2026-09" },
+	{ number: 5, list: "nsd-users",
+	    about: "NLnet Labs' list for users of NSD, closed in 2026",
+	    base: "https://lists.nlnetlabs.nl/pipermail/nsd-users/",
+	    first: "2003-07", last: "2026-04" },
+	{ number: 6, list: "ldns-users",
+	    about: "NLnet Labs' list for users of ldns, closed in 2026",
+	    base: "https://lists.nlnetlabs.nl/pipermail/ldns-users/",
+	    first: "2005-05", last: "2026-01" },
+	{ number: 7, list: "dnssec-trigger",
+	    about: "NLnet Labs' list for users of dnssec-trigger, closed in 2026",
+	    base: "https://lists.nlnetlabs.nl/pipermail/dnssec-trigger/",
+	    first: "2011-09", last: "2026-01" },
 ];
+
+export const originOf = (s: Source): string => new URL(s.base).origin;
 
 export const sourceOf = (list: string): Source | undefined =>
     SOURCES.find((s) => s.list === list);

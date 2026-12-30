@@ -25,7 +25,7 @@ import { MATCHES, MAX_DEPTH, MAX_MATCHES, MAX_PAGE_LENGTH, MAX_QUERY,
     PAGE_LENGTH } from "./limits.ts";
 import { ownWords, pipermailMonth } from "./pipermail.ts";
 import { matchFor } from "./query.ts";
-import { type Source, SOURCES, sourceOf } from "./sources.ts";
+import { originOf, type Source, SOURCES, sourceOf } from "./sources.ts";
 import { monthsOf } from "./crawl.ts";
 import { type Brief, type Held, MAX_THREAD, type Row,
     type Store } from "./store.ts";
@@ -80,15 +80,14 @@ function partial(held: Held[], now: number, list?: string): string {
 	for (const s of SOURCES) {
 		if (list !== undefined && s.list !== list)
 			continue;
-		const all = monthsOf(s.first, now).length;
+		const all = monthsOf(s, now).length;
 		const have = held.find((h) => h.list === s.list)?.settled ?? 0;
 		/* The newest month or two may be waiting for today's news. */
 		if (have < all - 2)
-			out.push(`Only ${have} of the ${all} months of ${s.list} ` +
-			    "have been fetched so far, so older messages may be " +
-			    "missing.");
+			out.push(`${s.list} (${have} of ${all} months)`);
 	}
-	return out.length > 0 ? `\n${out.join("\n")}` : "";
+	return out.length === 0 ? "" : "\nStill being fetched, newest first, " +
+	    `so older messages may be missing: ${out.join(", ")}.`;
 }
 
 /* dns_mail_search */
@@ -219,7 +218,7 @@ async function month(ctx: Ctx, a: Args, offset: number, length: number):
 		throw new InputError("month must be YYYY-MM");
 	if (a.view !== undefined)
 		throw new InputError("view goes with message, not month");
-	const all = monthsOf(s.first, ctx.now);
+	const all = monthsOf(s, ctx.now);
 	if (!all.includes(a.month))
 		throw new InputError(`${list} runs from ${s.first} to ` +
 		    all[all.length - 1]);
@@ -237,7 +236,6 @@ async function month(ctx: Ctx, a: Args, offset: number, length: number):
 /* dns_mail_lists */
 export async function lists(ctx: Ctx): Promise<string> {
 	const held = await ctx.store.held();
-	const pause = await ctx.store.pause();
 	let out = "";
 	for (const s of SOURCES) {
 		const h = held.find((x) => x.list === s.list);
@@ -250,7 +248,7 @@ export async function lists(ctx: Ctx): Promise<string> {
 		    `${dayOf(h.first)} to ${dayOf(h.last)}, in ` +
 		    `${plural(h.months, "month")}\n` +
 		    `  Last asked for news: ${when((h.checked ?? 0) / 1000)}\n`;
-		const all = monthsOf(s.first, ctx.now).length;
+		const all = monthsOf(s, ctx.now).length;
 		if (h.settled < all - 2)
 			out += `  Fetched so far: ${h.settled} of its ${all} ` +
 			    "months, newest first\n";
@@ -258,8 +256,11 @@ export async function lists(ctx: Ctx): Promise<string> {
 			out += "  Months whose files could not be used whole: " +
 			    `${h.problems}\n`;
 	}
-	if (pause.until > ctx.now)
-		out += "\nThe crawler is waiting until " +
-		    `${when(pause.until / 1000)}. ${pause.why}\n`;
+	for (const origin of new Set(SOURCES.map(originOf))) {
+		const pause = await ctx.store.pause(origin);
+		if (pause.until > ctx.now)
+			out += `\nThe crawler is leaving ${origin} alone until ` +
+			    `${when(pause.until / 1000)}. ${pause.why}\n`;
+	}
 	return out;
 }

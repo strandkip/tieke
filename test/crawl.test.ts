@@ -28,6 +28,7 @@ import { archive, at, crawl, DEC, indexOf, LIST, NOV, OCT, Server, textOf,
     World } from "./world.ts";
 
 const MIN = 60_000;
+const ORIGIN = "https://lists.example.org";
 
 /* Runs the crawler every minute until it has nothing to do. */
 async function run(w: World, s: Server, from: number, max = 40):
@@ -99,6 +100,49 @@ test("two lists: one request a run between them", async () => {
 	assert.equal((await w.store.thread("two", m!.id, 9)).length, 1);
 	const o = await w.store.byPage("dns-operations", "2026-10", "000100");
 	assert.equal((await w.store.thread("dns-operations", o!.id, 9)).length, 3);
+});
+
+test("two servers: one in trouble does not stop the other", async () => {
+	const w = new World();
+	const s = archive();
+	const other = { number: 2, list: "two", about: "another list",
+	    base: "https://lists.example.net/pipermail/two/", first: "2026-12" };
+	const f = async (url: string, init: RequestInit) =>
+	    url.startsWith(ORIGIN) ? s.fetch(url, init) :
+	    (theirs.push(url), new Response("", { status: 503 }));
+	const theirs: string[] = [];
+	const c = (now: number) => ({ ...crawl(w, s, now), fetch: f,
+	    sources: [other, LIST] });
+	const start = at("2026-12-10 12:00");
+	for (let i = 1; i <= 12; i++) {
+		await step(c(start + i * MIN));
+		/* One request to each, in the same minute. */
+		if (i < 8)
+			assert.equal(s.asked.length, i);
+	}
+	assert.equal(theirs.length, 1);
+	assert.equal(count(w), 5);
+	assert.equal((await w.store.pause("https://lists.example.net")).failures,
+	    1);
+	assert.equal((await w.store.pause(ORIGIN)).failures, 0);
+});
+
+test("a list that has closed is not asked for news", async () => {
+	const w = new World();
+	const s = archive();
+	const closed = { ...LIST, last: "2026-11" };
+	const go = async (now: number) => {
+		s.asked.length = 0;
+		for (let i = 0; i < 12; i++, now += MIN)
+			await step({ ...crawl(w, s, now), sources: [closed] });
+		return s.paths().filter((p) => p.endsWith(".gz"));
+	};
+	const all = ["2026-November.txt.gz", "2026-October.txt.gz"];
+	assert.deepEqual(await go(at("2026-12-01 12:00")), all);
+	assert.deepEqual(await go(at("2026-12-02 12:00")), []);
+	assert.deepEqual(await go(at("2027-06-01 12:00")), []);
+	/* Removals still reach us, once a year. */
+	assert.deepEqual(await go(at("2027-12-02 12:00")), all);
 });
 
 test("a month is settled once it is indexed, not before", async () => {
@@ -184,7 +228,7 @@ test("once a year: a removal reaches us", async () => {
 	const rows = await w.store.months("dns-operations");
 	const oct = (now: string) => nextTask(at(now), { ...LIST },
 	    rows.map((r) => r.month === "2026-10" ? r :
-	    { ...r, checked: at(now) }).concat(monthsOf("2027-01", at(now))
+	    { ...r, checked: at(now) }).concat(monthsOf({ first: "2027-01" }, at(now))
 	    .map((month) => ({ month, checked: at(now), modified: null,
 	    etag: null, index_due: 0, messages: 0 }))));
 	assert.equal(oct("2027-12-09 12:00"), null);
@@ -246,7 +290,7 @@ test("a server in trouble is left alone, longer each time", async () => {
 	for (let i = 0; i < 7; i++) {
 		now += MIN;
 		await step(crawl(w, s, now));
-		const until = (await w.store.pause()).until;
+		const until = (await w.store.pause(ORIGIN)).until;
 		waits.push((until - now) / (60 * MIN));
 		now = until;
 	}
@@ -255,11 +299,11 @@ test("a server in trouble is left alone, longer each time", async () => {
 	s.answer = () => new Response("", { status: 429,
 	    headers: { "retry-after": "172800" } });
 	await step(crawl(w, s, now));
-	assert.equal((await w.store.pause()).until - now, 48 * 60 * MIN);
+	assert.equal((await w.store.pause(ORIGIN)).until - now, 48 * 60 * MIN);
 	/* Then it is well again, and so are we. */
 	s.answer = null;
 	await run(w, s, now + 49 * 60 * MIN);
-	assert.equal((await w.store.pause()).failures, 0);
+	assert.equal((await w.store.pause(ORIGIN)).failures, 0);
 	assert.equal(count(w), 5);
 });
 

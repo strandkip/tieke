@@ -10,6 +10,7 @@ why.
 | [0002](0002-design.md) | The design: tools, crawler, index | Accepted |
 | [0003](0003-tests-on-plain-node.md) | Tests on plain Node.js, with its SQLite | Accepted |
 | [0004](0004-as112-ops.md) | as112-ops | Accepted |
+| [0005](0005-lists-on-other-servers.md) | Lists on other servers | Proposed |
 
 A proposed decision is accepted when the maintainer merges the pull
 request that brings it.

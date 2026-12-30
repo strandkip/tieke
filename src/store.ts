@@ -191,17 +191,19 @@ export class Store {
 		return this.set(`robots ${origin}`, { text, at });
 	}
 
-	async pause(): Promise<Pause> {
-		return await this.get<Pause>("pause") ??
+	/* Each server has its own: one in trouble does not stop the rest. */
+	async pause(origin: string): Promise<Pause> {
+		return await this.get<Pause>(`pause ${origin}`) ??
 		    { until: 0, failures: 0, why: "" };
 	}
 
-	setPause(p: Pause): Promise<void> {
-		return this.set("pause", p);
+	setPause(origin: string, p: Pause): Promise<void> {
+		return this.set(`pause ${origin}`, p);
 	}
 
-	async resume(): Promise<void> {
-		await this.db.prepare("DELETE FROM state WHERE k = 'pause'").run();
+	async resume(origin: string): Promise<void> {
+		await this.db.prepare("DELETE FROM state WHERE k = ?")
+		    .bind(`pause ${origin}`).run();
 	}
 
 	async months(list: string): Promise<MonthRow[]> {

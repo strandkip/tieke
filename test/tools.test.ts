@@ -68,7 +68,7 @@ test("search: the answer", async () => {
 	    `   Cy Clone, 2026-11-20 08:00 UTC\n` +
 	    `   ${BASE}2026-November/000103\\.html\n   How do you `));
 	/* The real archive is longer than the one made up here. */
-	assert.match(out, /Only 3 of the 251 months of dns-operations have/);
+	assert.match(out, /missing: dns-operations \(3 of 251 months\), as112-ops \(0 of/);
 });
 
 test("search: words, phrases, prefixes, exclusions, columns", async () => {
@@ -246,21 +246,48 @@ test("a list with months without mail is still a whole one", async () => {
 	const x = new World();
 	const s = SOURCES[1];
 	const c = { store: x.store, now };
-	const all = monthsOf(s.first, now);
+	const all = monthsOf(s, now);
 	/* Two months may be waiting for news, but not three. */
 	for (const m of all.slice(3))
 		await x.store.checked(s.list, m, now);
 	await put(x, "2012-03", OCT, 100, s);
 	const a = { query: "resolvers", list: s.list };
-	assert.match(await search(c, a), /Only 238 of the 241 months/);
+	assert.match(await search(c, a), /missing: as112-ops \(238 of 241 months\)\.\n/);
 	assert.match(await lists(c), /Fetched so far: 238 of its 241 months/);
 	await x.store.checked(s.list, all[2], now);
-	assert.doesNotMatch(await search(c, a), /so far/);
+	assert.doesNotMatch(await search(c, a), /missing/);
 	const out = await lists(c);
 	assert.match(out, /Held: 2 messages from .*, in 1 month\n/);
 	assert.doesNotMatch(out, /so far/);
 	assert.match(await read(c, { month: "2012-04", list: s.list }),
 	    /^No messages are held for as112-ops in 2012-04\.\n$/);
+});
+
+test("lists: each server the crawler is leaving alone, and why", async () => {
+	const x = new World();
+	const c = { store: x.store, now };
+	const p = { until: now + 3600_000, failures: 1, why: "HTTP 503" };
+	await x.store.setPause("https://lists.isc.org", p);
+	await x.store.setPause("https://lists.nlnetlabs.nl",
+	    { ...p, until: now });
+	const out = await lists(c);
+	assert.match(out, /leaving https:\/\/lists\.isc\.org alone until 2026-12-10 13:00 UTC\. HTTP 503/);
+	assert.equal(out.match(/leaving/g)?.length, 1);
+});
+
+test("the lists are told apart, and their archives are ones we can read",
+    () => {
+	const unique = (v: unknown[]) => assert.equal(new Set(v).size, v.length);
+	unique(SOURCES.map((s) => s.number));
+	unique(SOURCES.map((s) => s.list));
+	unique(SOURCES.map((s) => s.base));
+	for (const s of SOURCES) {
+		assert.match(s.list, /^[a-z0-9-]{1,40}$/);
+		assert.match(s.base, new RegExp(`^https://[a-z.-]+/pipermail/${
+		    s.list}/$`));
+		assert.ok(monthsOf(s, now).length > 100);
+		assert.equal(monthsOf(s, now).at(-1), s.last ?? "2026-12");
+	}
 });
 
 test("each query reads what it must, not the whole list", async () => {

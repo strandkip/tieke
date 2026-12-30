@@ -20,17 +20,17 @@
  */
 
 /*
- * The crawler (docs/decisions/0002). It runs every minute and makes at
- * most one request each time, robots.txt included, so OARC's server
- * never sees two from us in one minute. Most minutes it has nothing to
- * ask for. What it fetches goes to R2 as received, and the index is
+ * The crawler (docs/decisions/0002 and 0005). It runs every minute and
+ * makes at most one request to each server each time, robots.txt
+ * included, so no server sees two from us in one minute. Most minutes it
+ * has nothing to ask for. What it fetches goes to R2 as received, and the index is
  * made from there.
  */
 
 import { addPages, parseIndex, parseMonth, PARSER,
     pipermailMonth } from "./pipermail.ts";
 import { allowed, MAX_ROBOTS, TOKEN } from "./robots.ts";
-import { type Source, SOURCES } from "./sources.ts";
+import { originOf, type Source, SOURCES } from "./sources.ts";
 import { gunzip, type MonthRow, readCapped, type Store } from "./store.ts";
 
 const HOUR = 3600_000;
@@ -83,15 +83,18 @@ export interface Task {
 	row: MonthRow | undefined;
 }
 
-export function monthsOf(first: string, now: number): string[] {
-	const last = new Date(now).toISOString().slice(0, 7);
+/* The months a list has had, up to now or to when it closed. */
+export function monthsOf(s: Pick<Source, "first" | "last">, now: number):
+    string[] {
+	const today = new Date(now).toISOString().slice(0, 7);
+	const last = s.last !== undefined && s.last < today ? s.last : today;
 	const out: string[] = [];
-	let [y, m] = first.split("-").map(Number);
+	let [y, m] = s.first.split("-").map(Number);
 	for (;;) {
-		const s = `${y}-${String(m).padStart(2, "0")}`;
-		if (s > last)
+		const month = `${y}-${String(m).padStart(2, "0")}`;
+		if (month > last)
 			return out;
-		out.push(s);
+		out.push(month);
 		if (++m > 12) {
 			m = 1;
 			y++;
@@ -103,16 +106,17 @@ export function monthsOf(first: string, now: number): string[] {
 export function nextTask(now: number, source: Source,
     rows: MonthRow[]): Task | null {
 	const by = new Map(rows.map((r) => [r.month, r]));
-	const months = monthsOf(source.first, now).reverse();
+	const months = monthsOf(source, now).reverse();
 	const task = (month: string, what: Task["what"]): Task =>
 	    ({ source, month, what, row: by.get(month) });
 	for (const m of months)
 		if (by.get(m)?.index_due)
 			return task(m, "index");
-	/* The current month, and for some days the one before. */
+	/* The current month, and for some days the one before; or neither. */
 	const today = Math.floor(now / DAY) * DAY + DAILY;
 	const due = now >= today ? today : today - DAY;
-	const live = new Date(now).getUTCDate() <= TAIL_DAYS ? 2 : 1;
+	const live = source.last !== undefined ? 0 :
+	    new Date(now).getUTCDate() <= TAIL_DAYS ? 2 : 1;
 	for (const m of months.slice(0, live))
 		if ((by.get(m)?.checked ?? 0) < due)
 			return task(m, "text");
@@ -274,19 +278,39 @@ export async function step(c: Crawl): Promise<string> {
 }
 
 async function work(c: Crawl): Promise<string> {
+	/* The servers, each with the lists it has. */
+	const servers = new Map<string, Source[]>();
+	for (const s of c.sources ?? SOURCES)
+		servers.set(originOf(s), [...servers.get(originOf(s)) ?? [], s]);
 	const did: string[] = [];
-	const sources = c.sources ?? SOURCES;
-	for (const source of sources) {
-		const m = await c.store.unindexed(source.list, PARSER);
-		if (m === null)
-			continue;
-		const n = await indexMonth(c.store, source, m);
-		did.push(`${m} indexed, ${n} messages`);
-		break;
+	/* As many months as can arrive in a minute, so none pile up. */
+	for (const sources of servers.values())
+		for (const source of sources) {
+			const m = await c.store.unindexed(source.list, PARSER);
+			if (m === null)
+				continue;
+			const n = await indexMonth(c.store, source, m);
+			did.push(`${source.list} ${m} indexed, ${n} messages`);
+			break;
+		}
+	/* All at once: a slow server does not keep the others waiting. */
+	const all = await Promise.allSettled([...servers].map(
+	    ([origin, sources]) => ask(c, origin, sources)));
+	for (const r of all) {
+		if (r.status === "rejected")
+			throw r.reason;
+		if (r.value !== null)
+			did.push(r.value);
 	}
-	const pause = await c.store.pause();
+	return did.join("; ") || "nothing to do";
+}
+
+/* At most one request to one server, whichever of its lists it is for. */
+async function ask(c: Crawl, origin: string, sources: Source[]):
+    Promise<string | null> {
+	const pause = await c.store.pause(origin);
 	if (pause.until > c.now)
-		return [...did, "paused"].join("; ");
+		return "paused";
 	for (const source of sources) {
 		const t = nextTask(c.now, source,
 		    await c.store.months(source.list));
@@ -294,31 +318,29 @@ async function work(c: Crawl): Promise<string> {
 			continue;
 		const url = source.base + pipermailMonth(t.month) +
 		    (t.what === "text" ? ".txt.gz" : "/date.html");
-		const { origin, pathname } = new URL(url);
+		const { pathname } = new URL(url);
 		try {
 			const r = await c.store.robots(origin);
 			if (r === null || c.now - r.at >= ROBOTS_AGE) {
 				await robots(c, origin);
-				did.push("robots.txt read");
-			} else if (!allowed(r.text, pathname))
+				return "robots.txt read";
+			}
+			if (!allowed(r.text, pathname))
 				throw new Stop(`${origin}/robots.txt closes ` +
 				    `${pathname} to us`, DAY);
-			else {
-				did.push(await file(c, t, url));
-				await c.store.resume();
-			}
+			const did = await file(c, t, url);
+			await c.store.resume(origin);
+			return `${source.list} ${did}`;
 		} catch (e) {
 			if (!(e instanceof Stop))
 				throw e;
 			/* An hour, then two, up to a day; longer if asked. */
 			const wait = Math.max(e.retryAfter,
 			    Math.min(DAY, HOUR * 2 ** Math.min(pause.failures, 5)));
-			await c.store.setPause({ until: c.now + wait,
+			await c.store.setPause(origin, { until: c.now + wait,
 			    failures: pause.failures + 1, why: e.message });
-			did.push(`stopped: ${e.message}`);
+			return `stopped: ${e.message}`;
 		}
-		/* One request a minute, whichever list it was for. */
-		return did.join("; ");
 	}
-	return did.join("; ") || "nothing to do";
+	return null;
 }

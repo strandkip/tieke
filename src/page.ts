@@ -91,7 +91,8 @@ Crawler: https://${host}/crawler says what it fetches, how often, and
 how to turn it away.
 
 The messages belong to the people who wrote them, and every answer links
-to the archive they came from. tīeke is not run by DNS-OARC.
+to the archive they came from. tīeke is not run by those who run the
+lists.
 
 Strandkip's MCP servers:
 ${SERVERS.map((x) => `  ${x.name}${x.name === "tīeke" ? " (this one)" : ""}: ` +
@@ -234,8 +235,8 @@ ${SOURCES.map((s) => `<li><a href="${esc(s.base)}">${esc(s.list)}</a>: ` +
     `${esc(s.about)}</li>`).join("\n")}
 </ul>
 <p class="small">The messages belong to the people who wrote them, and every
-answer links to the archive they came from. tīeke is not run by
-DNS-OARC. There is a page about <a href="/crawler">its crawler</a>, and
+answer links to the archive they came from. tīeke is not run by those who
+run the lists. There is a page about <a href="/crawler">its crawler</a>, and
 how to turn it away.</p>
 
 <h2>Limits and privacy</h2>
