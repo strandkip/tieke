@@ -195,8 +195,9 @@ ${STYLE}
 </header>
 ${main}
 <footer>
-<p>tīeke ${esc(version)}. The tīeke, or saddleback, is a New Zealand bird
-said to guard ancient treasure.</p>
+<p>tīeke ${esc(version)}. The tīeke, or saddleback, is a New Zealand
+bird that, in Māori tradition, guards ancient treasure. Here, the
+treasure is decades of old mail about the DNS.</p>
 <p>Written mostly by AI coding agents, with a human herding them.
 <a href="${SOURCE}">Source, ISC licence and the AI-assistance
 disclosure</a>. A Strandkip Robot Herding project; the Strandkip
