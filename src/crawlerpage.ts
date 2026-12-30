@@ -31,7 +31,7 @@ import { TOKEN } from "./robots.ts";
 import { SOURCES } from "./sources.ts";
 
 const RULES = [
-	"It makes at most one request a minute.",
+	"It makes at most one request a minute to each server.",
 	"It reads robots.txt before each run, and again each hour of a long " +
 	    "one, and does what it says (RFC 9309). If robots.txt cannot be " +
 	    "read, it stops.",
@@ -39,7 +39,8 @@ const RULES = [
 	    "year it asks whether the text file has changed, with " +
 	    "If-Modified-Since, so that messages removed from the archive " +
 	    "are removed here too.",
-	"It asks for the current month's file once a day, and for the " +
+	"It asks for the current month's file once a day, unless the list " +
+	    "has closed, and for the " +
 	    "previous month's in the first three days of a month, again " +
 	    "only if it has changed.",
 	"If the server answers 429 or 5xx, or not at all, it waits an hour, " +

@@ -1,7 +1,8 @@
 # 0002. The design: tools, crawler, index
 
 - **Status:** Accepted. Joe asked for the server, a light touch, robots.txt
-  and a crawler that says who it is, and chose the name (30 December 2026)
+  and a crawler that says who it is, and chose the name (30 December 2026).
+  0005 adds more servers, and one request a minute to each
 - **Recorded:** 30 December 2026
 
 ## What it is for
