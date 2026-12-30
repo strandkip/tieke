@@ -81,8 +81,12 @@ export interface Held {
 	last: number | null;
 	/* When any of its months was last asked for, in milliseconds. */
 	checked: number | null;
-	/* Months indexed, and months whose files were no use. */
+	/*
+	 * Months with messages; months there is nothing left to do for,
+	 * those with no mail among them; and months whose files were no use.
+	 */
 	months: number;
+	settled: number;
 	problems: number;
 }
 
@@ -438,7 +442,8 @@ export class Store {
 	async held(): Promise<Held[]> {
 		return (await this.db.prepare("SELECT m.list AS list, " +
 		    "sum(m.messages) AS messages, sum(m.messages > 0) AS " +
-		    "months, sum(m.problem IS NOT NULL) AS problems, " +
+		    "months, sum(m.index_due = 0 AND m.parser <> 0) AS settled, " +
+		    "sum(m.problem IS NOT NULL) AS problems, " +
 		    "max(m.checked) AS checked, " +
 		    "(SELECT min(sent) FROM messages x WHERE x.list = m.list) " +
 		    "AS first, (SELECT max(sent) FROM messages x " +

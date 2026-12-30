@@ -24,8 +24,8 @@ import { test } from "node:test";
 import { gzipSync } from "node:zlib";
 import { indexMonth, monthsOf, nextTask, retryAfter, step, userAgent } from
     "../src/crawl.ts";
-import { archive, at, crawl, DEC, LIST, NOV, OCT, Server, World } from
-    "./world.ts";
+import { archive, at, crawl, DEC, indexOf, LIST, NOV, OCT, Server, textOf,
+    World } from "./world.ts";
 
 const MIN = 60_000;
 
@@ -68,6 +68,55 @@ test("the first crawl: one request a run, robots.txt first", async () => {
 	/* The originals are as they were sent. */
 	assert.deepEqual(w.r2.get("pipermail/dns-operations/2026-10.txt.gz"),
 	    s.files.get(`${LIST.base}2026-October.txt.gz`)!.body);
+});
+
+test("two lists: one request a run between them", async () => {
+	const w = new World();
+	const s = archive();
+	const two = { number: 2, list: "two", about: "another list",
+	    base: "https://lists.example.org/pipermail/two/", first: "2026-10" };
+	/* Only October has mail: one message, sent to both lists. */
+	for (const [f, body] of [["2026-October.txt.gz",
+	    new Uint8Array(gzipSync(textOf([OCT[0]])))],
+	    ["2026-October/date.html", indexOf([OCT[0]], 7)]] as const)
+		s.files.set(two.base + f, { body });
+	let now = at("2026-12-10 12:00");
+	for (let i = 0; i < 20; i++, now += MIN) {
+		const before = s.asked.length;
+		await step({ ...crawl(w, s, now), sources: [LIST, two] });
+		assert.ok(s.asked.length - before <= 1);
+	}
+	/* The first list is finished before the second is begun. */
+	assert.deepEqual(s.asked.slice(7).map((a) => a.url), [
+		"2026-December.txt.gz", "2026-November.txt.gz",
+		"2026-October.txt.gz", "2026-October/date.html"]
+	    .map((f) => two.base + f));
+	const held = await w.store.held();
+	assert.deepEqual(held.map((h) => [h.list, h.messages, h.months,
+	    h.settled]), [["dns-operations", 5, 3, 3], ["two", 1, 1, 3]]);
+	/* Each list keeps its own copy, and its own thread. */
+	const m = await w.store.byPage("two", "2026-10", "000007");
+	assert.equal((await w.store.thread("two", m!.id, 9)).length, 1);
+	const o = await w.store.byPage("dns-operations", "2026-10", "000100");
+	assert.equal((await w.store.thread("dns-operations", o!.id, 9)).length, 3);
+});
+
+test("a month is settled once it is indexed, not before", async () => {
+	const w = new World();
+	const settled = async () => (await w.store.held())[0].settled;
+	const text = () => w.store.putText(LIST.list, "2026-10",
+	    new Uint8Array(gzipSync(textOf(OCT))),
+	    { checked: 1, modified: null, etag: null });
+	await text();
+	assert.equal(await settled(), 0);
+	await w.store.putIndex(LIST.list, "2026-10",
+	    new TextEncoder().encode(indexOf(OCT, 100)));
+	assert.equal(await settled(), 0);
+	await indexMonth(w.store, LIST, "2026-10");
+	assert.equal(await settled(), 1);
+	/* Fetched again, and waiting for its index. */
+	await text();
+	assert.equal(await settled(), 0);
 });
 
 test("each day: the current month, only if it has changed", async () => {

@@ -1,6 +1,6 @@
 # 0002. The design: tools, crawler, index
 
-- **Status:** Proposed. Joe asked for the server, a light touch, robots.txt
+- **Status:** Accepted. Joe asked for the server, a light touch, robots.txt
   and a crawler that says who it is, and chose the name (30 December 2026)
 - **Recorded:** 30 December 2026
 

@@ -6,9 +6,10 @@ why.
 
 | No.  | Decision | Status |
 |------|----------|--------|
-| [0001](0001-typescript-on-cloudflare-workers.md) | TypeScript on Cloudflare Workers | Proposed |
-| [0002](0002-design.md) | The design: tools, crawler, index | Proposed |
-| [0003](0003-tests-on-plain-node.md) | Tests on plain Node.js, with its SQLite | Proposed |
+| [0001](0001-typescript-on-cloudflare-workers.md) | TypeScript on Cloudflare Workers | Accepted |
+| [0002](0002-design.md) | The design: tools, crawler, index | Accepted |
+| [0003](0003-tests-on-plain-node.md) | Tests on plain Node.js, with its SQLite | Accepted |
+| [0004](0004-as112-ops.md) | as112-ops | Accepted |
 
 A proposed decision is accepted when the maintainer merges the pull
 request that brings it.

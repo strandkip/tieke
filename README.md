@@ -17,9 +17,12 @@ guards ancient treasure.
 | `dns_mail_read` | One message, by its link or its ID, with an outline of its thread; the whole thread, without what the messages quote from each other; or a list's month. |
 | `dns_mail_lists` | The lists held, the dates each covers, and when its archive was last asked for news. |
 
-It holds one list so far:
-[dns-operations](https://lists.dns-oarc.net/pipermail/dns-operations/),
-DNS-OARC's public list for DNS operators, from February 2006.
+It holds two lists so far, both hosted by DNS-OARC:
+
+- [dns-operations](https://lists.dns-oarc.net/pipermail/dns-operations/),
+  its public list for DNS operators, from February 2006;
+- [as112-ops](https://lists.dns-oarc.net/pipermail/as112-ops/), for the
+  operators of AS112's anycast DNS servers, from December 2006.
 
 Searches are answered from tīeke's own index and never reach the
 archive's server. The design and its reasons are in

@@ -37,6 +37,10 @@ export const SOURCES: Source[] = [
 	    about: "DNS-OARC's public list for DNS operators",
 	    base: "https://lists.dns-oarc.net/pipermail/dns-operations/",
 	    first: "2006-02" },
+	{ number: 2, list: "as112-ops",
+	    about: "for operators of AS112's anycast DNS servers, at DNS-OARC",
+	    base: "https://lists.dns-oarc.net/pipermail/as112-ops/",
+	    first: "2006-12" },
 ];
 
 export const sourceOf = (list: string): Source | undefined =>
