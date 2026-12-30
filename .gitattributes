@@ -1,0 +1,4 @@
+# Generated, and long enough to crowd the code out of a review's diff.
+package-lock.json -diff
+# Artwork, copied unchanged from strandkip/private.
+public/*.svg -diff

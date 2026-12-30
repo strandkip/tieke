@@ -1,0 +1,324 @@
+/*
+ * Copyright (c) 2026 Joe Abley
+ *
+ * Permission to use, copy, modify, and distribute this software for any
+ * purpose with or without fee is hereby granted, provided that the above
+ * copyright notice and this permission notice appear in all copies.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+ * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+ * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+ * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+ * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+ *
+ * Where any part of this software is not protected by copyright, the
+ * author claims no rights in it, and anyone may use, copy, modify and
+ * distribute it for any purpose without restriction. The disclaimer
+ * above applies to it too.
+ */
+
+/*
+ * The crawler (docs/decisions/0002). It runs every minute and makes at
+ * most one request each time, robots.txt included, so OARC's server
+ * never sees two from us in one minute. Most minutes it has nothing to
+ * ask for. What it fetches goes to R2 as received, and the index is
+ * made from there.
+ */
+
+import { addPages, parseIndex, parseMonth, PARSER,
+    pipermailMonth } from "./pipermail.ts";
+import { allowed, MAX_ROBOTS, TOKEN } from "./robots.ts";
+import { type Source, SOURCES } from "./sources.ts";
+import { gunzip, type MonthRow, readCapped, type Store } from "./store.ts";
+
+const HOUR = 3600_000;
+const DAY = 24 * HOUR;
+
+/* robots.txt is read before each run, and each hour of a long one. */
+export const ROBOTS_AGE = HOUR;
+/* When past months are asked for again: removals reach us that way. */
+export const RECHECK = 365 * DAY;
+/* 04:30 UTC, about an hour after OARC's server makes the files. */
+export const DAILY = 4.5 * HOUR;
+/* Days into a month in which the one before is still asked for. */
+export const TAIL_DAYS = 3;
+export const TIMEOUT = 30_000;
+export const MAX_FILE = 4 * 1024 * 1024;
+export const MAX_TEXT = 24 * 1024 * 1024;
+/* A run may outlast its minute; the next must not overlap it. */
+const LEASE = 5 * 60_000;
+
+export const userAgent = (version: string) =>
+    `${TOKEN}/${version} (+https://tieke.mcp.strandkip.nl/crawler)`;
+
+export type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
+
+export interface Crawl {
+	fetch: FetchFn;
+	store: Store;
+	now: number;
+	userAgent: string;
+	/* The lists to crawl; the tests give their own. */
+	sources?: Source[];
+}
+
+/* The server said no, or nothing sensible: the run is over. */
+class Stop extends Error {
+	readonly retryAfter: number;
+	constructor(message: string, retryAfter = 0) {
+		super(message);
+		this.retryAfter = retryAfter;
+	}
+}
+
+/* One file is no use. It is noted, and the crawl goes on without it. */
+class Unusable extends Error {}
+
+export interface Task {
+	source: Source;
+	month: string;
+	what: "text" | "index";
+	row: MonthRow | undefined;
+}
+
+export function monthsOf(first: string, now: number): string[] {
+	const last = new Date(now).toISOString().slice(0, 7);
+	const out: string[] = [];
+	let [y, m] = first.split("-").map(Number);
+	for (;;) {
+		const s = `${y}-${String(m).padStart(2, "0")}`;
+		if (s > last)
+			return out;
+		out.push(s);
+		if (++m > 12) {
+			m = 1;
+			y++;
+		}
+	}
+}
+
+/* What to ask for next, if anything: at most one file. */
+export function nextTask(now: number, source: Source,
+    rows: MonthRow[]): Task | null {
+	const by = new Map(rows.map((r) => [r.month, r]));
+	const months = monthsOf(source.first, now).reverse();
+	const task = (month: string, what: Task["what"]): Task =>
+	    ({ source, month, what, row: by.get(month) });
+	for (const m of months)
+		if (by.get(m)?.index_due)
+			return task(m, "index");
+	/* The current month, and for some days the one before. */
+	const today = Math.floor(now / DAY) * DAY + DAILY;
+	const due = now >= today ? today : today - DAY;
+	const live = new Date(now).getUTCDate() <= TAIL_DAYS ? 2 : 1;
+	for (const m of months.slice(0, live))
+		if ((by.get(m)?.checked ?? 0) < due)
+			return task(m, "text");
+	/* The back archive, newest first; then the yearly check. */
+	for (const m of months)
+		if (!by.has(m))
+			return task(m, "text");
+	for (const m of months)
+		if (now - by.get(m)!.checked >= RECHECK)
+			return task(m, "text");
+	return null;
+}
+
+/* Retry-After, in seconds or as a date, as milliseconds; a week at most. */
+export function retryAfter(v: string | null, now: number): number {
+	if (v === null)
+		return 0;
+	const ms = /^[0-9]{1,9}$/.test(v.trim()) ? Number(v) * 1000 :
+	    Date.parse(v) - now;
+	return Number.isNaN(ms) ? 0 : Math.min(Math.max(ms, 0), 7 * DAY);
+}
+
+async function get(c: Crawl, url: string, max: number,
+    headers: Record<string, string> = {}):
+    Promise<{ status: number; headers: Headers; body: Uint8Array }> {
+	let r: Response;
+	let body: Uint8Array | null;
+	try {
+		r = await c.fetch(url, {
+			headers: { "user-agent": c.userAgent, ...headers },
+			redirect: "manual",
+			/* Ours to keep, and never a stale copy from the edge. */
+			cache: "no-store",
+			signal: AbortSignal.timeout(TIMEOUT),
+		});
+		if (r.status === 429 || r.status >= 500) {
+			await r.body?.cancel();
+			throw new Stop(`${url}: HTTP ${r.status}`,
+			    retryAfter(r.headers.get("retry-after"), c.now));
+		}
+		body = await readCapped(r.body, max);
+	} catch (e) {
+		if (e instanceof Stop)
+			throw e;
+		throw new Stop(`${url}: no answer`);
+	}
+	if (body === null)
+		throw new Unusable(`larger than ${max} bytes`);
+	return { status: r.status, headers: r.headers, body };
+}
+
+async function robots(c: Crawl, origin: string): Promise<void> {
+	const url = `${origin}/robots.txt`;
+	let r;
+	try {
+		r = await get(c, url, MAX_ROBOTS);
+	} catch (e) {
+		/* Rules too long to read are rules we cannot say we follow. */
+		throw e instanceof Unusable ? new Stop(`${url}: ${e.message}`) : e;
+	}
+	/* RFC 9309 section 2.3.1.3: none there means nothing is closed. */
+	if (r.status >= 400)
+		await c.store.setRobots(origin, "", c.now);
+	else if (r.status === 200)
+		await c.store.setRobots(origin,
+		    new TextDecoder().decode(r.body), c.now);
+	else
+		throw new Stop(`${url}: HTTP ${r.status}`);
+}
+
+async function fetchText(c: Crawl, t: Task, url: string): Promise<string> {
+	const h: Record<string, string> = {};
+	if (t.row?.modified)
+		h["if-modified-since"] = t.row.modified;
+	if (t.row?.etag)
+		h["if-none-match"] = t.row.etag;
+	const r = await get(c, url, MAX_FILE, h);
+	if (r.status === 304 && t.row !== undefined) {
+		await c.store.checked(t.source.list, t.month, c.now);
+		return `${t.month} is unchanged`;
+	}
+	if (r.status === 404) {
+		/*
+		 * A month with no mail has no file. If we held one, it stays:
+		 * a server that has moved looks the same as a removal.
+		 */
+		await c.store.checked(t.source.list, t.month, c.now);
+		return `${t.month} is not there`;
+	}
+	if (r.status !== 200)
+		throw new Stop(`${url}: HTTP ${r.status}`);
+	const text = await gunzip(r.body, MAX_TEXT);
+	if (text === null)
+		throw new Unusable("not a gzip file we can read");
+	if (parseMonth(text).length === 0)
+		throw new Unusable("no messages in it");
+	await c.store.putText(t.source.list, t.month, r.body, {
+		checked: c.now,
+		modified: r.headers.get("last-modified"),
+		etag: r.headers.get("etag"),
+	});
+	return `${t.month} fetched`;
+}
+
+async function fetchIndex(c: Crawl, t: Task, url: string): Promise<string> {
+	const r = await get(c, url, MAX_FILE);
+	if (r.status === 404)
+		throw new Unusable("its date index is not there");
+	if (r.status !== 200)
+		throw new Stop(`${url}: HTTP ${r.status}`);
+	await c.store.putIndex(t.source.list, t.month, r.body);
+	return `${t.month}'s index fetched`;
+}
+
+async function file(c: Crawl, t: Task, url: string): Promise<string> {
+	try {
+		return t.what === "text" ? await fetchText(c, t, url) :
+		    await fetchIndex(c, t, url);
+	} catch (e) {
+		if (!(e instanceof Unusable))
+			throw e;
+		if (t.what === "text")
+			await c.store.unusable(t.source.list, t.month, e.message,
+			    c.now);
+		else
+			await c.store.noIndex(t.source.list, t.month, e.message);
+		return `${t.month}: ${e.message}`;
+	}
+}
+
+/*
+ * Indexes a month from what R2 holds. No request is made for it. If R2
+ * has lost it, it is to be fetched again, rather than tried for ever.
+ */
+export async function indexMonth(store: Store, source: Source,
+    month: string): Promise<number> {
+	const { text, index } = await store.originals(source.list, month);
+	const raw = text === null ? null : await gunzip(text, MAX_TEXT);
+	if (raw === null) {
+		await store.forget(source.list, month);
+		return 0;
+	}
+	const ms = parseMonth(raw);
+	if (index !== null)
+		addPages(ms, parseIndex(new TextDecoder().decode(index)));
+	await store.replaceMonth(source, month, ms, PARSER);
+	return ms.length;
+}
+
+/* One minute's work. Returns what it did, for the tests. */
+export async function step(c: Crawl): Promise<string> {
+	if (!(await c.store.lease(c.now, LEASE)))
+		return "another run is going";
+	try {
+		return await work(c);
+	} finally {
+		await c.store.release();
+	}
+}
+
+async function work(c: Crawl): Promise<string> {
+	const did: string[] = [];
+	const sources = c.sources ?? SOURCES;
+	for (const source of sources) {
+		const m = await c.store.unindexed(source.list, PARSER);
+		if (m === null)
+			continue;
+		const n = await indexMonth(c.store, source, m);
+		did.push(`${m} indexed, ${n} messages`);
+		break;
+	}
+	const pause = await c.store.pause();
+	if (pause.until > c.now)
+		return [...did, "paused"].join("; ");
+	for (const source of sources) {
+		const t = nextTask(c.now, source,
+		    await c.store.months(source.list));
+		if (t === null)
+			continue;
+		const url = source.base + pipermailMonth(t.month) +
+		    (t.what === "text" ? ".txt.gz" : "/date.html");
+		const { origin, pathname } = new URL(url);
+		try {
+			const r = await c.store.robots(origin);
+			if (r === null || c.now - r.at >= ROBOTS_AGE) {
+				await robots(c, origin);
+				did.push("robots.txt read");
+			} else if (!allowed(r.text, pathname))
+				throw new Stop(`${origin}/robots.txt closes ` +
+				    `${pathname} to us`, DAY);
+			else {
+				did.push(await file(c, t, url));
+				await c.store.resume();
+			}
+		} catch (e) {
+			if (!(e instanceof Stop))
+				throw e;
+			/* An hour, then two, up to a day; longer if asked. */
+			const wait = Math.max(e.retryAfter,
+			    Math.min(DAY, HOUR * 2 ** Math.min(pause.failures, 5)));
+			await c.store.setPause({ until: c.now + wait,
+			    failures: pause.failures + 1, why: e.message });
+			did.push(`stopped: ${e.message}`);
+		}
+		/* One request a minute, whichever list it was for. */
+		return did.join("; ");
+	}
+	return did.join("; ") || "nothing to do";
+}

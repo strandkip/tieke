@@ -1,1 +1,104 @@
 # tīeke
+
+A remote [MCP](https://modelcontextprotocol.io) server that searches the
+archives of DNS mailing lists for agents. RFCs say how the DNS should
+work. The people who run it have spent decades telling each other how it
+does, on mailing lists that agents seldom find. It runs on Cloudflare
+Workers.
+
+The tīeke, or saddleback, is a New Zealand bird. In Māori tradition it
+guards ancient treasure.
+
+## What it does
+
+| Tool | What |
+|---|---|
+| `dns_mail_search` | Messages found by words, `"phrases"`, `word*` and `-word` in their subjects and text, by author and by date, each with an extract and a link to the archive. Lines quoted from other messages are not searched, so a match is what its author wrote. |
+| `dns_mail_read` | One message, by its link or its ID, with an outline of its thread; the whole thread, without what the messages quote from each other; or a list's month. |
+| `dns_mail_lists` | The lists held, the dates each covers, and when its archive was last asked for news. |
+
+It holds one list so far:
+[dns-operations](https://lists.dns-oarc.net/pipermail/dns-operations/),
+DNS-OARC's public list for DNS operators, from February 2006.
+
+Searches are answered from tīeke's own index and never reach the
+archive's server. The design and its reasons are in
+[docs/decisions/0002-design.md](docs/decisions/0002-design.md).
+
+## The crawler
+
+The copy is kept up to date by a crawler that makes at most one request
+a minute, does what robots.txt says, and says who it is.
+https://tieke.mcp.strandkip.nl/crawler says what it fetches, how often,
+and how to turn it away.
+
+The messages belong to the people who wrote them. tīeke is not run by
+DNS-OARC. A message that is removed from the archive goes from here too
+when its month is next checked, which can take a year for an old one. To
+have one taken out sooner, ask as below; [docs/removals.md](docs/removals.md)
+says how it is done.
+
+## Using it
+
+Add `https://tieke.mcp.strandkip.nl/mcp` as a custom connector in your
+MCP client. In claude.ai that is under Settings, Connectors, Add custom
+connector. There is no authentication.
+
+The limits, per client address, are 120 requests and 30 searches a
+minute. A JSON-RPC batch may hold 20 messages, and each counts as a
+request. An IPv6 client is counted by its /64. Connectors in claude.ai
+reach tīeke from Anthropic's addresses, so everyone using it from there
+shares one allowance.
+
+The front page, `/`, answers in plain text to programs and as a web page
+to browsers.
+
+## Problems and suggestions
+
+If it doesn't seem to work, or you have an idea, open an
+[issue](https://github.com/strandkip/tieke/issues) or a pull request. To
+use e-mail instead, the [front page](https://tieke.mcp.strandkip.nl/#contact)
+has the address.
+
+## Privacy and retention
+
+tīeke keeps nothing about its clients. It logs no requests, and Workers
+Logs are turned off in `wrangler.jsonc`. For the limits, Cloudflare
+counts each address's requests over a minute. It keeps the messages for as
+long as the archive does, unless one is withheld on request. Cloudflare
+keeps its usual request metrics for the account, which tīeke cannot
+change.
+
+## Building and testing
+
+`make test` runs the tests with Node.js 22.13 or later and needs no
+packages. They run the crawler against a made-up archive, and the index
+on Node.js's own SQLite. `make fuzz` runs more rounds of the fuzzer.
+
+The rest needs `npm ci` first, which installs wrangler and TypeScript:
+
+    make check     # tests, type check, dry-run bundle
+    make dev       # run it locally at http://localhost:8787/mcp
+
+[docs/setup.md](docs/setup.md) describes how to deploy it. Every push to
+`main` that passes the tests is deployed.
+
+## Licence
+
+ISC; see [LICENCE](LICENCE). The code was written mostly with an AI
+model (Claude, by Anthropic), and it is not settled whether copyright
+applies to such code. Where it does, these are the terms, and where it
+does not, nothing restricts its use: the end of LICENCE says so. None of
+this covers the messages, which are not in this repository.
+
+Nor does it cover the Strandkip artwork in `public/` (`strandkip.svg`,
+`favicon.svg`, `favicon-32.png`, `apple-touch-icon.png`). That is all
+rights reserved: see [LICENCE.artwork](LICENCE.artwork). Do not use it
+without permission, and remove or replace it if you run tīeke yourself.
+It is copied unchanged from strandkip/private, `graphics/`. The Poppins
+fonts are subsets of the originals, under the SIL Open Font License in
+`public/Poppins-OFL.txt`.
+
+This repository follows the
+[Strandkip conventions](https://github.com/strandkip/conventions),
+except where [docs/decisions](docs/decisions/) says otherwise.

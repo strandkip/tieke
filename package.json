@@ -1,0 +1,23 @@
+{
+  "name": "tieke",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A remote MCP server that searches DNS mailing list archives for agents, on Cloudflare Workers",
+  "license": "ISC",
+  "type": "module",
+  "scripts": {
+    "test": "make test",
+    "check": "make check",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261128.1",
+    "@types/node": "22.20.7",
+    "typescript": "7.0.2",
+    "wrangler": "4.169.0"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
