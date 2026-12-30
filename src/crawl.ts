@@ -23,12 +23,13 @@
  * The crawler (docs/decisions/0002 and 0005). It runs every minute and
  * makes at most one request to each server each time, robots.txt
  * included, so no server sees two from us in one minute. Most minutes it
- * has nothing to ask for. What it fetches goes to R2 as received, and the index is
- * made from there.
+ * has nothing to ask for. What it fetches goes to R2 as received, and the
+ * index is made from there.
  */
 
 import { indexUrl, textUrl } from "./archive.ts";
 import { addHashes, parseExport } from "./hyperkitty.ts";
+import { addNumbers, parseMailbox, untar } from "./mailbox.ts";
 import { addPages, parseIndex, parseMonth, PARSER } from "./pipermail.ts";
 import { allowed, MAX_ROBOTS, TOKEN } from "./robots.ts";
 import { originOf, type Source, SOURCES } from "./sources.ts";
@@ -52,6 +53,8 @@ export const TIMEOUT = 30_000;
 export const MAX_FILE = 4 * 1024 * 1024;
 /* A Worker has 128 MB. The largest month held has under 4 MB of text. */
 export const MAX_TEXT = 12 * 1024 * 1024;
+/* The largest archive given to us that is read, all at once. */
+export const MAX_GIVEN = 40 * 1024 * 1024;
 /* A run may outlast its minute; the next must not overlap it. */
 const LEASE = 5 * 60_000;
 
@@ -298,13 +301,55 @@ export async function indexMonth(store: Store, source: Source,
 		return 0;
 	}
 	const three = source.kind === "hyperkitty";
-	const ms = three ? parseExport(raw) : parseMonth(raw);
+	const given = source.kind === "given";
+	const ms = three ? parseExport(raw) : given ? parseMailbox(raw) :
+	    parseMonth(raw);
 	if (three)
 		await addHashes(ms);
+	else if (given)
+		addNumbers(ms, month);
 	else if (index !== null)
 		addPages(ms, parseIndex(new TextDecoder().decode(index)));
 	await store.replaceMonth(source, month, ms, PARSER);
 	return ms.length;
+}
+
+/*
+ * Files the months of an archive that was given to us, from the tar file
+ * that tools/mailboxes.ts makes, put in R2 by hand (docs/given.md). A new
+ * file in its place is filed afresh. Doing it twice does no harm, so one
+ * that is interrupted is begun again.
+ */
+export async function unpack(store: Store, source: Source, now: number):
+    Promise<string | null> {
+	const parcel = await store.parcel(source.list);
+	if (parcel === null)
+		return null;
+	const { etag, size } = parcel;
+	const tar = size > MAX_GIVEN ? null :
+	    await store.openParcel(source.list);
+	const files = tar === null ? null : untar(tar);
+	const months = monthsOf(source, now);
+	const held = new Map(files?.map((f) =>
+	    [/^([0-9]{4}-[0-9]{2})\.mbox\.gz$/.exec(f.name)?.[1] ?? "", f.body]));
+	const odd = [...held.keys()].filter((m) => !months.includes(m));
+	if (held.size === 0 || odd.length > 0) {
+		await store.unusable(source.list, source.first,
+		    "the file given is not one we can read", now);
+		await store.opened(source.list, etag);
+		return `${source.list}: the file given is no use`;
+	}
+	/* A few at a time: a Worker may have six connections open. */
+	for (let i = 0; i < months.length; i += 5)
+		await Promise.all(months.slice(i, i + 5).map((m) => {
+			const body = held.get(m);
+			return body === undefined ?
+			    store.checked(source.list, m, now) :
+			    store.putText(source.list, m, body, { checked: now,
+			    modified: null, etag: null }, false);
+		}));
+	await store.opened(source.list, etag);
+	return `${source.list}: ${held.size} months filed`;
 }
 
 /* One minute's work. Returns what it did, for the tests. */
@@ -319,13 +364,23 @@ export async function step(c: Crawl): Promise<string> {
 }
 
 async function work(c: Crawl): Promise<string> {
-	/* The servers, each with the lists it has. */
+	/* The servers, each with the lists it has; and what we were given. */
 	const servers = new Map<string, Source[]>();
+	const given: Source[] = [];
 	for (const s of c.sources ?? SOURCES)
-		servers.set(originOf(s), [...servers.get(originOf(s)) ?? [], s]);
+		if (s.kind === "given")
+			given.push(s);
+		else
+			servers.set(originOf(s),
+			    [...servers.get(originOf(s)) ?? [], s]);
 	const did: string[] = [];
+	for (const s of given) {
+		const r = await unpack(c.store, s, c.now);
+		if (r !== null)
+			did.push(r);
+	}
 	/* As many months as can arrive in a minute, so none pile up. */
-	for (const sources of servers.values())
+	for (const sources of [...servers.values(), given])
 		for (const source of sources) {
 			const m = await c.store.unindexed(source.list, PARSER);
 			if (m === null)

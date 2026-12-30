@@ -1,6 +1,6 @@
 {
   "name": "tieke",
-  "version": "0.9.3",
+  "version": "0.10.0",
   "private": true,
   "description": "A remote MCP server that searches DNS mailing list archives for agents, on Cloudflare Workers",
   "license": "ISC",

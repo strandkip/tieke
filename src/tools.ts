@@ -27,7 +27,7 @@ import { MATCHES, MAX_DEPTH, MAX_MATCHES, MAX_PAGE_LENGTH, MAX_QUERY,
     PAGE_LENGTH } from "./limits.ts";
 import { ownWords } from "./pipermail.ts";
 import { matchFor } from "./query.ts";
-import { originOf, type Source, SOURCES, sourceOf } from "./sources.ts";
+import { CRAWLED, originOf, type Source, SOURCES, sourceOf } from "./sources.ts";
 import { monthsOf } from "./crawl.ts";
 import { type Brief, type Held, MAX_THREAD, type Row,
     type Store } from "./store.ts";
@@ -241,8 +241,10 @@ export async function lists(ctx: Ctx): Promise<string> {
 		}
 		out += `  Held: ${plural(h.messages, "message")} from ` +
 		    `${dayOf(h.first)} to ${dayOf(h.last)}, in ` +
-		    `${plural(h.months, unit(s))}\n` +
-		    `  Last asked for news: ${when((h.checked ?? 0) / 1000)}\n`;
+		    `${plural(h.months, unit(s))}\n` + (s.kind === "given" ?
+		    `  Not fetched: ${s.from ?? "a reader"} gave it to us, and it is ` +
+		    "kept here.\n" :
+		    `  Last asked for news: ${when((h.checked ?? 0) / 1000)}\n`);
 		const all = monthsOf(s, ctx.now).length;
 		if (h.settled < all - 2)
 			out += `  Fetched so far: ${h.settled} of its ${all} ` +
@@ -251,7 +253,7 @@ export async function lists(ctx: Ctx): Promise<string> {
 			out += "  Files that could not be used whole: " +
 			    `${h.problems}\n`;
 	}
-	for (const origin of new Set(SOURCES.map(originOf))) {
+	for (const origin of new Set(CRAWLED.map(originOf))) {
 		const pause = await ctx.store.pause(origin);
 		if (pause.until > ctx.now)
 			out += `\nThe crawler is leaving ${origin} alone until ` +

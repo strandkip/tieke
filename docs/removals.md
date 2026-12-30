@@ -33,7 +33,8 @@ nobody can reach through tīeke.
 
 `withheld` is the one table that cannot be made again from R2, so if
 the database is ever replaced, copy it first. A message without a
-Message-ID cannot be withheld this way. Replies that quote a message are
+Message-ID, as some of namedroppers' have, goes by its page instead: put
+`page 1983030001` where the Message-ID would be. Replies that quote a message are
 messages of their own.
 
 To have a whole month fetched again, for a removal that the archive has

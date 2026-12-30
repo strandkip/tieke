@@ -121,13 +121,17 @@ export function parseMonth(text: string): Message[] {
 	    ({ ...from(h.get("from") ?? ""), sent, body: lines.join("\n") }));
 }
 
-/* An mbox file, whose separators match re. */
-export function parseMbox(text: string, re: RegExp, read: Read): Message[] {
+/*
+ * An mbox file, whose separators match re, and have a line after them that
+ * begins with next.
+ */
+export function parseMbox(text: string, re: RegExp, read: Read,
+    next = "From: "): Message[] {
 	const lines = text.replace(/\r\n?/g, "\n").split("\n");
 	const starts: { at: number; sent: number }[] = [];
 	for (let i = 0; i + 1 < lines.length; i++) {
 		/* A quoted separator in a body has no From: line after it. */
-		if (!lines[i + 1].startsWith("From: "))
+		if (!lines[i + 1].startsWith(next))
 			continue;
 		const sent = separator(lines[i], re);
 		if (sent !== null)
@@ -162,7 +166,9 @@ export function parseMbox(text: string, re: RegExp, read: Read): Message[] {
 			body = `${body.slice(0, MAX_MESSAGE)}\n\n[cut here: the ` +
 			    "message is longer]";
 		const parent = ids(h.get("in-reply-to"), false) ??
-		    ids(h.get("references"), true);
+		    ids(h.get("references"), true) ??
+		    /* tools/mailboxes.ts works this out where neither is there. */
+		    ids(h.get("x-tieke-thread"), false);
 		out.push({ seq: n + 1, page: null, sent: r.sent,
 		    address: r.address, author: r.author,
 		    subject: header(h.get("subject") ?? "") || "(no subject)",

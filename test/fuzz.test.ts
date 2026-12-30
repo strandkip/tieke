@@ -30,6 +30,7 @@ import { test } from "node:test";
 import { addPages, ownWords, parseIndex, parseMonth } from
     "../src/pipermail.ts";
 import { parseExport } from "../src/hyperkitty.ts";
+import { parseMailbox, untar, when, who } from "../src/mailbox.ts";
 import { allowed } from "../src/robots.ts";
 import { InputError } from "../src/text.ts";
 import { read, search } from "../src/tools.ts";
@@ -75,7 +76,8 @@ test(`the parsers never throw (seed ${SEED})`, () => {
 		const pages = ms.map((m) => m.page).filter((p) => p !== null);
 		assert.equal(new Set(pages).size, pages.length);
 		assert.equal(new Set(ms.map((m) => m.seq)).size, ms.length);
-		for (const m of [...ms, ...parseExport(damage(mbox))]) {
+		for (const m of [...ms, ...parseExport(damage(mbox)),
+		    ...parseMailbox(damage(mbox))]) {
 			assert.ok(Number.isFinite(m.sent));
 			assert.doesNotMatch(m.subject + m.author, /[\0-\x1f\x7f]/);
 			ownWords(m.body);
@@ -108,7 +110,9 @@ test("nothing makes the parsers slow", () => {
 	for (const s of [" ", "=?", "=?a?Q?", "\n", "\n>", "From ", "(", "<",
 	    "&", "&#", "\nFrom a  Mon Oct  5 09:00:00 2026\n", "<LI>",
 	    "<LI><A HREF=\"000001.html\">x", "\t\n", "a ", "=", "=C3", "= ",
-	    "--b\n", "--b\n\n", "name=\"", "charset="]) {
+	    "--b\n", "--b\n\n", "name=\"", "charset=", "<b", "<head>", "<head", "< ", "> ", "</p>",
+	    "&lt;", "1 Mar 1999 ", "1-", "--b\nContent-Type: multipart/mixed; " +
+	    "boundary=b\n\n"]) {
 		const long = s.repeat(Math.ceil(n / s.length));
 		const t = Date.now();
 		parseMonth(`From a  Mon Oct  5 09:00:00 2026\nSubject: ${long}` +
@@ -119,6 +123,13 @@ test("nothing makes the parsers slow", () => {
 			    `Content-Type: multipart/mixed; boundary="b"\n\n--b\n` +
 			    `Content-Type: text/plain; ${long}\n` +
 			    `Content-Transfer-Encoding: ${e}\n\n${long}\n--b--\n`);
+		for (const type of ["text/html", "multipart/mixed; boundary=b",
+		    "multipart/alternative; boundary=b"])
+			parseMailbox(`From a Mon Oct  5 09:00:00 2026\nFrom: ${long}\n` +
+			    `Date: ${long}\nContent-Type: ${type}\n\n${long}`);
+		when(long);
+		who(long);
+		untar(new TextEncoder().encode(long));
 		addPages(parseMonth(textOf(OCT)), parseIndex(long));
 		const took = Date.now() - t;
 		assert.ok(took < 3000, `${JSON.stringify(s)} took ${took} ms`);

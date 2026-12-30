@@ -28,7 +28,7 @@
 import { userAgent } from "./crawl.ts";
 import { esc, ISSUES, shell } from "./page.ts";
 import { TOKEN } from "./robots.ts";
-import { SOURCES } from "./sources.ts";
+import { CRAWLED } from "./sources.ts";
 
 const RULES = [
 	"It makes at most one request a minute to each server.",
@@ -66,7 +66,7 @@ fetches it calls itself
   ${userAgent(version)}
 
 It fetches from:
-${SOURCES.map((s) => `  ${s.base}`).join("\n")}
+${CRAWLED.map((s) => `  ${s.base}`).join("\n")}
 
 ${RULES.map((r) => `- ${r}`).join("\n")}
 
@@ -90,7 +90,7 @@ itself:</p>
 <code class="endpoint">${esc(userAgent(version))}</code>
 
 <h2>What it does</h2>
-<p>It fetches from ${SOURCES.map((s) => `<a href="${esc(s.base)}">` +
+<p>It fetches from ${CRAWLED.map((s) => `<a href="${esc(s.base)}">` +
     `${esc(s.base)}</a>`).join(", ")}.</p>
 <ul>
 ${RULES.map((r) => `<li>${esc(r)}</li>`).join("\n")}
