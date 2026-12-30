@@ -150,16 +150,21 @@ ol.found { list-style: decimal; padding-left: 2rem; }
 .when .out i { opacity: .3; }
 .lead, .small, .who { color: var(--muted); }
 .small { font-size: .92rem; }
-.lists { display: grid; gap: 1rem; margin: 1.5rem 0; padding: 0;
+.lists { display: grid; gap: 0 1rem; margin: 1.5rem 0 .5rem; padding: 0;
   list-style: none;
   grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); }
-.lists a { display: block; height: 100%; background: var(--card);
+/* Each part of a card lines up with the same part of those beside it. */
+.lists li, .lists a { display: grid; grid-row: span 4;
+  grid-template-rows: subgrid; }
+.lists li { margin-bottom: 1rem; }
+.lists a { background: var(--card);
   border-radius: 12px; border-top: 4px solid var(--coral);
   padding: 1rem 1.2rem; text-decoration: none; color: var(--text); }
 .lists b { font: 600 1.1rem Poppins, system-ui, sans-serif;
   color: var(--heading); }
 .lists svg { display: block; width: 100%; height: 46px; margin: .8rem 0 .3rem;
   fill: var(--heat); }
+@media (min-width: 38rem) { .lists .about { min-height: 3.1em; } }
 .years { border-collapse: separate; border-spacing: 3px; width: 100%;
   table-layout: fixed; font-size: .85rem; }
 .years th { font-weight: 400; color: var(--muted); }
@@ -246,7 +251,9 @@ or write to <a href="mailto:${CONTACT}">${CONTACT}</a>.</p>
 `;
 }
 
-/* Messages a year, as bars. */
+const aboutOf = (s: Source) => s.about[0].toUpperCase() + s.about.slice(1);
+
+/* Messages a year, as bars, and what they come to. */
 function bars(rows: MonthRow[], s: Source, now: number): string {
 	const years = new Map<string, number>();
 	for (const m of monthsOf(s, now))
@@ -263,7 +270,7 @@ function bars(rows: MonthRow[], s: Source, now: number): string {
 		return `<rect x="${i * 10 + 1}" y="${40 - h}" width="8" ` +
 		    `height="${h}"/>`;
 	}).join("")}</svg><span class="small">${keys[0]} to ` +
-	    `${keys.at(-1)}</span>`;
+	    `${keys.at(-1)}, ${plural(total(rows), "message")}</span>`;
 }
 
 const total = (rows: MonthRow[]) => rows.reduce((n, r) => n + r.messages, 0);
@@ -283,8 +290,8 @@ other.</p></div></div>
 </form>
 <ul class="lists">
 ${all.map(({ s, rows }) => `<li><a href="${home(s)}"><b>${esc(s.list)}</b>` +
-	    `<br>${esc(s.about)}${bars(rows, s, now)}<span class="small">, ` +
-	    `${plural(total(rows), "message")}</span></a></li>`).join("\n")}
+	    `<span class="about">${esc(aboutOf(s))}</span>` +
+	    `${bars(rows, s, now)}</a></li>`).join("\n")}
 </ul>`;
 }
 
@@ -314,7 +321,7 @@ async function listPage(store: Store, s: Source, now: number):
 	const cols = Array.from({ length: 12 / step }, (_, i) => i);
 	const waiting = all.filter((m) => !by.has(m)).length;
 	return `<h1>${esc(s.list)}</h1>
-<p class="lead">${esc(s.about[0].toUpperCase() + s.about.slice(1))}. ` +
+<p class="lead">${esc(aboutOf(s))}. ` +
 	    `${plural(total(rows), "message")}.</p>
 ${waiting > 2 ? `<p class="small">Still being copied: ${waiting} older ` +
 	    `${s.quarterly ? "quarters" : "months"} to come.</p>` : ""}
