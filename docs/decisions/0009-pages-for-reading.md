@@ -1,6 +1,6 @@
 # 0009. Pages for people to read the archives in
 
-- **Status:** Proposed. Joe asked for "a human-centric browsing view on the
+- **Status:** Accepted. Joe asked for "a human-centric browsing view on the
   data", on a host name of its own, beginning with NLnet Labs' lists (30
   December 2026)
 - **Recorded:** 30 December 2026

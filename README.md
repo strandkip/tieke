@@ -134,7 +134,8 @@ does not, nothing restricts its use: the end of LICENCE says so. None of
 this covers the messages, which are not in this repository.
 
 Nor does it cover the Strandkip artwork in `public/` (`strandkip.svg`,
-`favicon.svg`, `favicon-32.png`, `apple-touch-icon.png`). That is all
+`favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` and
+`antiquery*`). That is all
 rights reserved: see [LICENCE.artwork](LICENCE.artwork). Do not use it
 without permission, and remove or replace it if you run tīeke yourself.
 It is copied unchanged from strandkip/private, `graphics/`. The Poppins
