@@ -26,7 +26,7 @@
 		{
 			"binding": "DB",
 			"database_name": "tieke",
-			"database_id": "00000000-0000-0000-0000-000000000000",
+			"database_id": "62690c6a-2613-4f69-9cfe-93b970efa11f",
 			"migrations_dir": "migrations"
 		}
 	],
