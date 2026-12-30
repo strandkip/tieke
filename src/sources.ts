@@ -26,8 +26,10 @@ export interface Source {
 	number: number;
 	list: string;
 	about: string;
-	/* Its pipermail archive, with a final slash. */
+	/* Its archive, with a final slash. */
 	base: string;
+	/* Mailman 3's archive; without this, Mailman 2's pipermail. */
+	kind?: "hyperkitty";
 	/* Its first month, YYYY-MM. */
 	first: string;
 	/* Its last, if it has closed: it is not asked for news any more. */
@@ -64,6 +66,10 @@ export const SOURCES: Source[] = [
 	    about: "NLnet Labs' list for users of dnssec-trigger, closed in 2026",
 	    base: "https://lists.nlnetlabs.nl/pipermail/dnssec-trigger/",
 	    first: "2011-09", last: "2026-01" },
+	{ number: 8, list: "dns-wg", kind: "hyperkitty",
+	    about: "the RIPE DNS working group's list",
+	    base: "https://mailman.ripe.net/archives/list/dns-wg@ripe.net/",
+	    first: "1992-06" },
 ];
 
 export const originOf = (s: Source): string => new URL(s.base).origin;

@@ -27,8 +27,9 @@
  * made from there.
  */
 
-import { addPages, parseIndex, parseMonth, PARSER,
-    pipermailMonth } from "./pipermail.ts";
+import { indexUrl, textUrl } from "./archive.ts";
+import { addHashes, parseExport } from "./hyperkitty.ts";
+import { addPages, parseIndex, parseMonth, PARSER } from "./pipermail.ts";
 import { allowed, MAX_ROBOTS, TOKEN } from "./robots.ts";
 import { originOf, type Source, SOURCES } from "./sources.ts";
 import { gunzip, type MonthRow, readCapped, type Store } from "./store.ts";
@@ -46,7 +47,8 @@ export const DAILY = 4.5 * HOUR;
 export const TAIL_DAYS = 3;
 export const TIMEOUT = 30_000;
 export const MAX_FILE = 4 * 1024 * 1024;
-export const MAX_TEXT = 24 * 1024 * 1024;
+/* A Worker has 128 MB. The largest month held has under 4 MB of text. */
+export const MAX_TEXT = 12 * 1024 * 1024;
 /* A run may outlast its minute; the next must not overlap it. */
 const LEASE = 5 * 60_000;
 
@@ -180,7 +182,8 @@ async function robots(c: Crawl, origin: string): Promise<void> {
 	/* RFC 9309 section 2.3.1.3: none there means nothing is closed. */
 	if (r.status >= 400)
 		await c.store.setRobots(origin, "", c.now);
-	else if (r.status === 200)
+	/* A 204 is an empty file, which closes nothing. */
+	else if (r.status >= 200 && r.status < 300)
 		await c.store.setRobots(origin,
 		    new TextDecoder().decode(r.body), c.now);
 	else
@@ -211,13 +214,19 @@ async function fetchText(c: Crawl, t: Task, url: string): Promise<string> {
 	const text = await gunzip(r.body, MAX_TEXT);
 	if (text === null)
 		throw new Unusable("not a gzip file we can read");
-	if (parseMonth(text).length === 0)
+	const three = t.source.kind === "hyperkitty";
+	if (three && text === "") {
+		/* Mailman 3 gives a month with no mail as an empty file. */
+		await c.store.checked(t.source.list, t.month, c.now);
+		return `${t.month} is empty`;
+	}
+	if ((three ? parseExport(text) : parseMonth(text)).length === 0)
 		throw new Unusable("no messages in it");
 	await c.store.putText(t.source.list, t.month, r.body, {
 		checked: c.now,
 		modified: r.headers.get("last-modified"),
 		etag: r.headers.get("etag"),
-	});
+	}, !three);
 	return `${t.month} fetched`;
 }
 
@@ -259,8 +268,11 @@ export async function indexMonth(store: Store, source: Source,
 		await store.forget(source.list, month);
 		return 0;
 	}
-	const ms = parseMonth(raw);
-	if (index !== null)
+	const three = source.kind === "hyperkitty";
+	const ms = three ? parseExport(raw) : parseMonth(raw);
+	if (three)
+		await addHashes(ms);
+	else if (index !== null)
 		addPages(ms, parseIndex(new TextDecoder().decode(index)));
 	await store.replaceMonth(source, month, ms, PARSER);
 	return ms.length;
@@ -316,18 +328,18 @@ async function ask(c: Crawl, origin: string, sources: Source[]):
 		    await c.store.months(source.list));
 		if (t === null)
 			continue;
-		const url = source.base + pipermailMonth(t.month) +
-		    (t.what === "text" ? ".txt.gz" : "/date.html");
-		const { pathname } = new URL(url);
+		const url = (t.what === "text" ? textUrl : indexUrl)(source,
+		    t.month);
+		const path = url.slice(origin.length);
 		try {
 			const r = await c.store.robots(origin);
 			if (r === null || c.now - r.at >= ROBOTS_AGE) {
 				await robots(c, origin);
 				return "robots.txt read";
 			}
-			if (!allowed(r.text, pathname))
+			if (!allowed(r.text, path))
 				throw new Stop(`${origin}/robots.txt closes ` +
-				    `${pathname} to us`, DAY);
+				    `${path} to us`, DAY);
 			const did = await file(c, t, url);
 			await c.store.resume(origin);
 			return `${source.list} ${did}`;

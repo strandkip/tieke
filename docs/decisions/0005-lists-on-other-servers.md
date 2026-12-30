@@ -1,6 +1,6 @@
 # 0005. Lists on other servers
 
-- **Status:** Proposed. Joe asked for the lists (30 December 2026)
+- **Status:** Accepted. Joe asked for the lists (30 December 2026)
 - **Recorded:** 30 December 2026
 
 ## Decision

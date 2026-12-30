@@ -20,6 +20,9 @@ more than its speed.
 - `src/pipermail.ts`: Mailman 2's monthly text files and date indexes to
   messages with page numbers, and `ownWords`, a message without what it
   quotes. `src/sources.ts`: the lists.
+- `src/hyperkitty.ts`: Mailman 3's monthly exports to messages, and the
+  hashes that their pages are addressed by. `src/archive.ts`: where a
+  month, a message and its page are in either kind of archive.
 - `src/store.ts`: D1 and R2, and every SQL statement.
   `migrations/`: D1's schema, applied by CI before each deploy.
 - `src/query.ts`: a client's search to an FTS5 expression.

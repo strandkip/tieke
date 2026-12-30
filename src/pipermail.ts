@@ -37,7 +37,10 @@ export const PARSER = 1;
 export interface Message {
 	/* Its place in the month's file, from 1: part of its ID here. */
 	seq: number;
-	/* Its page's number, as in 003124.html; null if not known. */
+	/*
+	 * Its page's number, as in 003124.html, or in Mailman 3 its hash;
+	 * null if not known.
+	 */
 	page: string | null;
 	/* When it was sent, in seconds since 1970. */
 	sent: number;
@@ -74,17 +77,17 @@ const SEPARATOR = new RegExp("^From \\S.* {2}(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) " +
 const MONTHS = "JanFebMarAprMayJunJulAugSepOctNovDec";
 
 /* The archive's own time for a message, in UTC, or null. */
-function separator(line: string): number | null {
+function separator(line: string, re: RegExp): number | null {
 	if (!line.startsWith("From ") || line.length > 500)
 		return null;
-	const m = SEPARATOR.exec(line);
+	const m = re.exec(line);
 	if (m === null)
 		return null;
 	return Date.UTC(Number(m[6]), MONTHS.indexOf(m[1]) / 3,
 	    Number(m[2]), Number(m[3]), Number(m[4]), Number(m[5])) / 1000;
 }
 
-function header(value: string): string {
+export function header(value: string): string {
 	return clean(decodeWords(value)).replace(/\s+/g, " ").trim()
 	    .slice(0, 1000);
 }
@@ -107,14 +110,26 @@ function from(value: string): { address: string; author: string } {
 	return { address, author: author === "" ? address : author };
 }
 
+type Headers = Map<string, string>;
+
+/* What the two kinds of archive have differently in a message. */
+type Read = (h: Headers, lines: string[], archived: number) =>
+    { address: string; author: string; sent: number; body: string };
+
 export function parseMonth(text: string): Message[] {
+	return parseMbox(text, SEPARATOR, (h, lines, sent) =>
+	    ({ ...from(h.get("from") ?? ""), sent, body: lines.join("\n") }));
+}
+
+/* An mbox file, whose separators match re. */
+export function parseMbox(text: string, re: RegExp, read: Read): Message[] {
 	const lines = text.replace(/\r\n?/g, "\n").split("\n");
 	const starts: { at: number; sent: number }[] = [];
 	for (let i = 0; i + 1 < lines.length; i++) {
 		/* A quoted separator in a body has no From: line after it. */
 		if (!lines[i + 1].startsWith("From: "))
 			continue;
-		const sent = separator(lines[i]);
+		const sent = separator(lines[i], re);
 		if (sent !== null)
 			starts.push({ at: i, sent });
 	}
@@ -122,7 +137,7 @@ export function parseMonth(text: string): Message[] {
 	const seen = new Set<string>();
 	starts.forEach((s, n) => {
 		const end = n + 1 < starts.length ? starts[n + 1].at : lines.length;
-		const h = new Map<string, string>();
+		const h: Headers = new Map();
 		let i = s.at + 1;
 		let name = "";
 		for (; i < end && lines[i] !== ""; i++) {
@@ -141,14 +156,15 @@ export function parseMonth(text: string): Message[] {
 				return;
 			seen.add(msgid);
 		}
-		let body = clean(lines.slice(i + 1, end).join("\n")).trimEnd();
+		const r = read(h, lines.slice(i + 1, end), s.sent);
+		let body = clean(r.body).trimEnd();
 		if (body.length > MAX_MESSAGE)
 			body = `${body.slice(0, MAX_MESSAGE)}\n\n[cut here: the ` +
 			    "message is longer]";
 		const parent = ids(h.get("in-reply-to"), false) ??
 		    ids(h.get("references"), true);
-		out.push({ seq: n + 1, page: null, sent: s.sent,
-		    ...from(h.get("from") ?? ""),
+		out.push({ seq: n + 1, page: null, sent: r.sent,
+		    address: r.address, author: r.author,
 		    subject: header(h.get("subject") ?? "") || "(no subject)",
 		    msgid, parent: parent === msgid ? null : parent, body });
 	});

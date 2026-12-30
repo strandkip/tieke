@@ -25,7 +25,7 @@
  * and people are all made up.
  */
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { gzipSync } from "node:zlib";
 import type { Crawl } from "../src/crawl.ts";
@@ -73,8 +73,9 @@ export class World {
 	readonly store: Store;
 
 	constructor() {
-		this.sqlite.exec(readFileSync(
-		    new URL("../migrations/0001_init.sql", import.meta.url), "utf8"));
+		const dir = new URL("../migrations/", import.meta.url);
+		for (const f of readdirSync(dir).sort())
+			this.sqlite.exec(readFileSync(new URL(f, dir), "utf8"));
 		this.db = {
 			prepare: (sql: string) => new Statement(this.sqlite, sql),
 			batch: async (all: Statement[]) => {
@@ -132,6 +133,28 @@ export function textOf(ms: Mail[]): string {
 	    `(${m.name})\nDate: ${m.date.toUTCString()}\nSubject: ${m.subject}\n` +
 	    (m.replyTo === undefined ? "" : `In-Reply-To: <${m.replyTo}>\n`) +
 	    `Message-ID: <${m.msgid}>\n\n${m.body}\n\n`).join("");
+}
+
+/* One part of a message, as Mailman 3 makes them. */
+export const part = (type: string, encoding: string, body: string,
+    more = ""): string => `Content-Type: ${type}\n${more}` +
+    `Content-Transfer-Encoding: ${encoding}\n\n${body}\n`;
+
+/* A month's mbox, as Mailman 3's HyperKitty exports it. */
+export function exportOf(ms: (Mail & { parts?: string[]; from?: string })[]):
+    string {
+	const b = "===============0343857246315408806==";
+	return ms.map((m) => `${separator(new Date(m.date.getTime() + 5000))
+	    .replace("  ", " ").replace(" at ", "@")}\n` +
+	    `From: ${m.from ?? `${m.name} <someone@example.org>`}\n` +
+	    `To: list@example.org\nSubject: ${m.subject}\n` +
+	    `Date: ${m.date.toUTCString().replace("GMT", "+0000")}\n` +
+	    `Message-ID: <${m.msgid}>\n` +
+	    (m.replyTo === undefined ? "" : `In-Reply-To: <${m.replyTo}>\n`) +
+	    `MIME-Version: 1.0\nContent-Type: multipart/mixed; ` +
+	    `boundary="${b}"\n\n` + (m.parts ?? [part("text/plain; " +
+	    "charset=\"utf-8\"", "7bit", m.body)]).map((p) => `--${b}\n${p}\n`)
+	    .join("") + `--${b}--\n\n`).join("");
 }
 
 /* A month's date index, with pages numbered from first. */

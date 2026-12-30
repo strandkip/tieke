@@ -283,8 +283,9 @@ test("the lists are told apart, and their archives are ones we can read",
 	unique(SOURCES.map((s) => s.base));
 	for (const s of SOURCES) {
 		assert.match(s.list, /^[a-z0-9-]{1,40}$/);
-		assert.match(s.base, new RegExp(`^https://[a-z.-]+/pipermail/${
-		    s.list}/$`));
+		assert.match(s.base, s.kind === "hyperkitty" ?
+		    /^https:\/\/[a-z.-]+\/archives\/list\/[a-z0-9-]+@[a-z.-]+\/$/ :
+		    new RegExp(`^https://[a-z.-]+/pipermail/${s.list}/$`));
 		assert.ok(monthsOf(s, now).length > 100);
 		assert.equal(monthsOf(s, now).at(-1), s.last ?? "2026-12");
 	}
@@ -305,7 +306,7 @@ test("each query reads what it must, not the whole list", async () => {
 	await x.store.find({ ...find, sort: "relevance" });
 	await x.store.thread("l", 1, 0);
 	await x.store.month("l", "2026-10");
-	await x.store.byPage("l", "2026-10", "1");
+	await x.store.byPage("l", "1");
 	await x.store.bySeq("l", "2026-10", 1);
 	assert.equal(plans.length, 8);
 	for (const p of plans) {

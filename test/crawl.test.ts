@@ -64,7 +64,7 @@ test("the first crawl: one request a run, robots.txt first", async () => {
 		assert.equal(a.init.cache, "no-store");
 	}
 	assert.equal(count(w), 5);
-	const m = await w.store.byPage("dns-operations", "2026-11", "000103");
+	const m = await w.store.byPage("dns-operations", "000103");
 	assert.equal(m?.subject, "Anycast & <drains>");
 	/* The originals are as they were sent. */
 	assert.deepEqual(w.r2.get("pipermail/dns-operations/2026-10.txt.gz"),
@@ -96,9 +96,9 @@ test("two lists: one request a run between them", async () => {
 	assert.deepEqual(held.map((h) => [h.list, h.messages, h.months,
 	    h.settled]), [["dns-operations", 5, 3, 3], ["two", 1, 1, 3]]);
 	/* Each list keeps its own copy, and its own thread. */
-	const m = await w.store.byPage("two", "2026-10", "000007");
+	const m = await w.store.byPage("two", "000007");
 	assert.equal((await w.store.thread("two", m!.id, 9)).length, 1);
-	const o = await w.store.byPage("dns-operations", "2026-10", "000100");
+	const o = await w.store.byPage("dns-operations", "000100");
 	assert.equal((await w.store.thread("dns-operations", o!.id, 9)).length, 3);
 });
 
