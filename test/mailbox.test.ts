@@ -26,7 +26,7 @@ import { test } from "node:test";
 import { gzipSync } from "node:zlib";
 import { type Env, handleRequest } from "../src/app.ts";
 import { crawlerHtml, crawlerText } from "../src/crawlerpage.ts";
-import { indexMonth, step, unpack } from "../src/crawl.ts";
+import { indexMonth, MAX_GIVEN, step, unpack } from "../src/crawl.ts";
 import { parseMailbox, untar, when, who } from "../src/mailbox.ts";
 import { sourceOf } from "../src/sources.ts";
 import { lists, read, search } from "../src/tools.ts";
@@ -235,6 +235,10 @@ test("a tar file, whole or not at all", () => {
 	assert.equal(untar(half), null);
 	for (const n of [0, 100, 520, 1024, 1500])
 		assert.equal(untar(t.subarray(0, n)), null, String(n));
+	/* Only empty blocks end it. */
+	const odd = t.slice();
+	odd[odd.length - 1] = 1;
+	assert.equal(untar(odd), null);
 	assert.equal(untar(new Uint8Array(2048).fill(65)), null);
 });
 
@@ -281,13 +285,24 @@ test("filed once, indexed, searched and read", async () => {
 
 test("a file that is no use is said to be, once", async () => {
 	for (const bad of [new Uint8Array(3000).fill(65), file({}),
-	    file({ "1983-03": "x", "2031-01": "x" }), file({ "../x": "x" })]) {
+	    file({ "1983-03": "x", "2031-01": "x" }), file({ "../x": "x" }),
+	    file({ "1970-01": "x", "1983-03": "x" })]) {
 		const w = new World();
 		w.r2.set(KEY, bad);
 		assert.match((await unpack(w.store, NAMED, now))!, /no use/);
 		assert.equal(await unpack(w.store, NAMED, now), null);
 		assert.match(await lists({ store: w.store, now }), /Nothing is held/);
 	}
+});
+
+test("a file too large to read is not read", async () => {
+	const w = new World();
+	const big = new Uint8Array(MAX_GIVEN + 1);
+	big.set(file(Object.fromEntries(given)));
+	w.r2.set(KEY, big);
+	assert.match((await unpack(w.store, NAMED, now))!, /no use/);
+	w.r2.set(KEY, big.subarray(0, MAX_GIVEN));
+	assert.match((await unpack(w.store, NAMED, now))!, /2 months filed/);
 });
 
 test("one with no Message-ID can be withheld by its page", async () => {

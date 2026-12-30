@@ -53,6 +53,8 @@ export const TIMEOUT = 30_000;
 export const MAX_FILE = 4 * 1024 * 1024;
 /* A Worker has 128 MB. The largest month held has under 4 MB of text. */
 export const MAX_TEXT = 12 * 1024 * 1024;
+/* The largest archive given to us that is read, all at once. */
+export const MAX_GIVEN = 40 * 1024 * 1024;
 /* A run may outlast its minute; the next must not overlap it. */
 const LEASE = 5 * 60_000;
 
@@ -320,10 +322,12 @@ export async function indexMonth(store: Store, source: Source,
  */
 export async function unpack(store: Store, source: Source, now: number):
     Promise<string | null> {
-	const etag = await store.parcel(source.list);
-	if (etag === null)
+	const parcel = await store.parcel(source.list);
+	if (parcel === null)
 		return null;
-	const tar = await store.openParcel(source.list);
+	const { etag, size } = parcel;
+	const tar = size > MAX_GIVEN ? null :
+	    await store.openParcel(source.list);
 	const files = tar === null ? null : untar(tar);
 	const months = monthsOf(source, now);
 	const held = new Map(files?.map((f) =>

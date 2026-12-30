@@ -255,7 +255,9 @@ export function untar(tar: Uint8Array): File[] | null {
 	for (let at = 0; at + 512 <= tar.length;) {
 		/* Two empty blocks end it. */
 		if (tar[at] === 0)
-			return out;
+			return tar.length >= at + 1024 &&
+			    tar.subarray(at, at + 1024).every((b) => b === 0) ?
+			    out : null;
 		const size = text(at + 124, 12);
 		if (!/^[0-7]{1,11}$/.test(size))
 			return null;

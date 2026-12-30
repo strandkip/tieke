@@ -284,13 +284,14 @@ export class Store {
 	}
 
 	/*
-	 * An archive that was given to us, as put in R2 by hand: its ETag if
-	 * it has not been opened yet, or null.
+	 * An archive that was given to us, as put in R2 by hand: its ETag
+	 * and size if it has not been opened yet, or null.
 	 */
-	async parcel(list: string): Promise<string | null> {
+	async parcel(list: string):
+	    Promise<{ etag: string; size: number } | null> {
 		const o = await this.r2.head(parcelKey(list));
 		return o === null || o.etag === await this.get(`opened ${list}`) ?
-		    null : o.etag;
+		    null : { etag: o.etag, size: o.size };
 	}
 
 	async openParcel(list: string): Promise<Uint8Array | null> {

@@ -102,7 +102,7 @@ export class World {
 			},
 			head: async (k: string) => {
 				const v = this.r2.get(k);
-				return v === undefined ? null : { etag: createHash("md5")
+				return v === undefined ? null : { size: v.length, etag: createHash("md5")
 				    .update(v).digest("hex") };
 			},
 			delete: async (k: string) => {
