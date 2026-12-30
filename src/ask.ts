@@ -22,7 +22,8 @@
 /*
  * Asking the archives a question (docs/decisions/0011). A model, run by
  * Workers AI, turns the question into searches, reads the best messages
- * they find, and answers from those alone. An answer that cites none of
+ * they find, and answers from those alone. It is then asked to strike out
+ * what the messages cited do not say, and a paragraph that cites none of
  * them is not shown.
  *
  * What a model says is as hostile as what it has read, so it is plain text
@@ -67,8 +68,10 @@ const ANSWER = `You answer questions about running and writing DNS software,
 from messages on mailing lists. You are given numbered messages and a
 question.
 
-- Use only what the messages say. If they do not answer the question, write
-  exactly NOT FOUND and nothing else.
+- Use only what the messages say, never what you know or suppose. If they do
+  not answer the question, write exactly NOT FOUND and nothing else.
+- Do not explain a thing that the messages only report. If somebody asked
+  and nobody answered, or a cause was only guessed at, say that.
 - After each thing you say, cite the messages it comes from, like [2] or
   [1][4].
 - Say when it was said if that matters: software changes, and a message is
@@ -77,6 +80,58 @@ question.
   them.
 - Write at most three short paragraphs of plain text in British English: no
   headings, lists, Markdown or links.`;
+
+const CHECK = `You check an answer against the messages that it cites. You
+are given the messages, the question and the answer.
+
+Go through the answer one claim at a time. Keep a claim only if a message
+it cites says it. Strike out every cause, explanation, number or piece of
+advice that is not in those messages, even if you know it to be true. Do not
+add anything, but you may say that the messages do not give a cause.
+
+Write the corrected answer alone, with its citations as they were, like [2],
+in plain text. If nothing that answers the question is left, write exactly
+NOT FOUND.`;
+
+/*
+ * The parts of a long message to show the model: how it begins, and the
+ * lines with the words looked for, the rarer in the message the better.
+ * Release notes are long, and the one line wanted can be anywhere in them.
+ */
+export function extract(text: string, wanted: string, most: number): string {
+	if (text.length <= most)
+		return text;
+	/* Some mail programs send a whole paragraph as one line. */
+	const wide = new RegExp(".{1,150}(?:\\s+|$)|.{1,150}", "gu");
+	const lines = text.split("\n").flatMap((l) => l.match(wide) ?? [""]);
+	const low = lines.map((l) => l.toLowerCase());
+	const score = lines.map(() => 0);
+	const words = new Set(wanted.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu));
+	for (const w of [...words].slice(0, 40)) {
+		const at = low.flatMap((l, i) => l.includes(w) ? [i] : []);
+		/* A sentence can run on, so the lines beside it count too. */
+		for (const i of at)
+			for (const [j, part] of [[i - 1, 0.4], [i, 1], [i + 1, 0.4],
+			    [i + 2, 0.2]])
+				if (j >= 0 && j < score.length)
+					score[j] += part / at.length;
+	}
+	const keep = new Set<number>();
+	let size = 0;
+	const add = (i: number, limit: number) => {
+		if (keep.has(i) || size + lines[i].length + 5 > limit)
+			return;
+		keep.add(i);
+		size += lines[i].length + 5;
+	};
+	for (let i = 0; i < Math.min(lines.length, 10); i++)
+		add(i, most / 4);
+	for (const i of score.map((_, i) => i).filter((i) => score[i] > 0)
+	    .sort((a, b) => score[b] - score[a] || a - b))
+		add(i, most);
+	return [...keep].sort((a, b) => a - b).map((i, n, all) =>
+	    (n > 0 && all[n - 1] !== i - 1 ? "...\n" : "") + lines[i]).join("\n");
+}
 
 /* The text of a reply, in either shape that Workers AI gives. */
 export function said(r: unknown): string {
@@ -124,6 +179,15 @@ async function gather(store: Store, searches: string[], question: string,
 	return ids.flatMap((id) => rows.get(id) ?? []);
 }
 
+/* The paragraphs of an answer that cite a message; none if it found none. */
+function cited(text: string, count: number): string {
+	if (/^NOT FOUND\b/.test(text))
+		return "";
+	return text.split(/\n\s*\n/).filter((x) =>
+	    [...x.matchAll(/\[([0-9]{1,2})\]/g)].some((c) =>
+	    Number(c[1]) >= 1 && Number(c[1]) <= count)).join("\n\n");
+}
+
 export async function ask(ai: Ai, store: Store, question: string,
     within: Within): Promise<Answer> {
 	const plan = await run(ai, PLAN, question, 600);
@@ -133,14 +197,20 @@ export async function ask(ai: Ai, store: Store, question: string,
 	const read = await gather(store, searches, question, within);
 	if (read.length === 0)
 		return { text: "", read };
+	const wanted = `${question} ${searches.join(" ")}`;
 	const messages = read.map((m, i) => `[${i + 1}] ${m.list}, ` +
 	    `${new Date(m.sent * 1000).toISOString().slice(0, 10)}, from ` +
-	    `${m.author}: ${m.subject}\n${ownWords(m.body).slice(0, ASK_TEXT)}`)
-	    .join("\n\n-----\n\n");
-	const text = await run(ai, ANSWER,
-	    `${messages}\n\n-----\n\nThe question: ${question}`, 1800);
-	const cites = [...text.matchAll(/\[([0-9]{1,2})\]/g)].some((c) =>
-	    Number(c[1]) >= 1 && Number(c[1]) <= read.length);
-	return { text: cites && !/^NOT FOUND\b/.test(text) ?
-	    text.slice(0, 6000) : "", read };
+	    `${m.author}: ${m.subject}\n` +
+	    extract(ownWords(m.body), wanted, ASK_TEXT));
+	const between = "\n\n-----\n\n";
+	const asks = `The question: ${question}`;
+	const first = cited(await run(ai, ANSWER,
+	    [...messages, asks].join(between), 1800), read.length);
+	if (first === "")
+		return { text: "", read };
+	const used = messages.filter((_, i) => first.includes(`[${i + 1}]`));
+	const text = cited(await run(ai, CHECK,
+	    [...used, asks, `The answer:\n${first}`].join(between), 1800),
+	    read.length);
+	return { text, read };
 }

@@ -730,10 +730,10 @@ export async function askPage(p: URLSearchParams, store: Store, now: number,
 	const said = r.text === "" ? "<p>The lists held here do not seem to " +
 	    `answer that. ${instead}</p>` :
 	    `<div class="answer">${answerHtml(r.text, r.read)}
-<p class="small">Written by an AI model from the messages below, and it can be
-wrong. Follow the numbers to what people really said.</p></div>`;
+<p class="small">Answer derived using AI from the messages below. AI models can
+be wrong. Always review the source to find out what people actually said.</p></div>`;
 	return page(200, `${said}
-${r.read.length === 0 ? "" : `<h2>What it read</h2>
+${r.read.length === 0 ? "" : `<h2>Source Material</h2>
 <ol class="found">
 ${r.read.map((m) => {
 		const s = READING.find((x) => x.list === m.list)!;

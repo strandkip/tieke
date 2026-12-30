@@ -19,6 +19,7 @@
  * above applies to it too.
  */
 
+import { extract } from "../src/ask.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { gzipSync } from "node:zlib";
@@ -299,15 +300,22 @@ test("a question, answered from the messages", async () => {
 		return { status: r.status, page: await r.text(), r };
 	};
 	answers = ["1. zone transfers\n- nonsense here\n\"",
-	    `It stops [1], they say [2][99].\n\n${HOSTILE} [x](http://x.example)`];
+	    "It stops [1], for a reason I made up [2].\n\nEverybody knows it.",
+	    "It stops [1], they say [2][99].\n\n" +
+	    `${HOSTILE} [x](http://x.example) [2]` + "\n\nI say so."];
 	const one = await put_("q=why+do+transfers+stop");
 	assert.equal(one.status, 200);
 	assert.match(one.page, /It stops <a class="cite" href="\/pipermail\/nsd-users\/2017-March\/000101\.html">\[1\]<\/a>/);
 	assert.doesNotMatch(one.page, /\[99\]|<script|<b onload|href="http:\/\/x|Di Dove/);
-	assert.match(one.page, /<h2>What it read<\/h2>/);
-	assert.match(one.page, /by an AI model/);
+	assert.match(one.page, /<h2>Source Material<\/h2>/);
+	assert.match(one.page, /Answer derived using AI from[^]*Always review the source/);
 	assert.equal(one.r.headers.get("cache-control"), "private, no-store");
 	assert.match(heard[1], /\[1\] nsd-users, 2017-03-05, from Bo Bright/);
+	/* It is checked against what it cites, and shown only as corrected. */
+	assert.equal(heard.length, 3);
+	assert.match(heard[2], /\[2\] nsd-users[^]*The answer:\nIt stops \[1\]/);
+	assert.doesNotMatch(heard[2], /Everybody knows/);
+	assert.doesNotMatch(one.page, /made up|I say so/);
 	/* What a message quotes is not taken for its author's words. */
 	assert.doesNotMatch(heard[1], /> It stops|Not here/);
 	/* One that cites nothing it was given is not shown. */
@@ -317,11 +325,14 @@ test("a question, answered from the messages", async () => {
 		assert.match(r.page, /do not seem to/);
 		assert.ok(!r.page.includes(t.slice(0, 8)), t);
 	}
+	answers = ["transfers", "It is so [1].", "NOT FOUND"];
+	assert.doesNotMatch((await put_("q=transfers", { ASKS_PER_DAY: "9" }))
+	    .page, /It is so/);
 	/* Nor is what went wrong, which could quote the question. */
-	const bad = await put_("q=transfers");
+	const bad = await put_("q=transfers", { ASKS_PER_DAY: "9" });
 	assert.equal(bad.status, 503);
 	assert.doesNotMatch(bad.page, /secret/);
-	/* That was five; the sixth waits for tomorrow, and asks nobody. */
+	/* That was six, and five are allowed; the next waits for tomorrow, and asks nobody. */
 	const late = await put_("q=transfers");
 	assert.equal(late.status, 429);
 	assert.equal(heard.length, 0);
@@ -332,6 +343,24 @@ test("a question, answered from the messages", async () => {
 	assert.match((await put_("q=transfers&since=2018",
 	    { ASKS_PER_DAY: "99" })).page, /do not seem to/);
 	assert.equal(heard.length, 1);
+});
+
+test("the part of a long message that a question is about", () => {
+	const notes = ["Hi,", "Version 2 is out.",
+	    ...Array.from({ length: 200 }, (_, i) => `- Fix an error in ${i}.`)];
+	notes[150] = "- Fix #1130: Loads of logs: \"validation";
+	notes[151] = "  failure\" for unsigned zones.";
+	const got = extract(notes.join("\n"), "error logs validation", 600);
+	assert.ok(got.length <= 600);
+	assert.match(got, /^Hi,\nVersion 2 is out\./);
+	assert.match(got, /\n\.\.\.\n[^]*#1130[^\n]*\n  failure" for/);
+	assert.equal(extract("Short.", "x", 600), "Short.");
+	/* In the middle of a line that is a whole paragraph, too. */
+	const long = `${"some words ".repeat(300)}the cure is here, ` +
+	    "more words ".repeat(300);
+	const part = extract(`${long}\n${"x".repeat(9000)}`, "cure", 600);
+	assert.match(part, /the cure is here/);
+	assert.ok(part.length <= 600);
 });
 
 test("a question that is not to be asked", async () => {
