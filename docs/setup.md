@@ -77,8 +77,8 @@ when it is merged:
 
 - `no`: nobody. Every page answers "not open yet".
 - `unlisted`: anyone who knows the address. Robots are told to keep out.
-- `yes`: everybody, search engines included. Only once the lists' owners
-  have agreed.
+- `yes`: everybody, search engines included. As it has
+  been since 30 December 2026. robots.txt closes only `/search`.
 
 `ASKS_PER_DAY`, there too, is how many questions the model answers in a day,
 for everybody together (decision 0011). `0` turns questions off. Workers AI

@@ -63,8 +63,8 @@ more than its speed.
   page: some months hold a message twice (April 2020 does), and the index
   can be newer than the text. `addPages` matches them by author and
   subject; do not go back to counting.
-- Mark a list `reading` only once Joe says so. Never set `READING_OPEN` to
-  `yes`, or link to those pages from anywhere, without Joe's word.
+- Mark a list `reading` only once Joe says so: Antiquery is open to
+  everybody, search engines included.
   Everything of a message goes into a page through `esc()`.
 - What a model writes is as hostile as what it read: `answerHtml` escapes it,
   and links only citations of messages we gave it. Do not give it tools, or
