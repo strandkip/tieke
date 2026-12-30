@@ -17,7 +17,7 @@ guards ancient treasure.
 | `dns_mail_read` | One message, by its link or its ID, with an outline of its thread; the whole thread, without what the messages quote from each other; or a list's month. |
 | `dns_mail_lists` | The lists held, the dates each covers, and when its archive was last asked for news. |
 
-It holds twelve lists:
+It holds 22 lists:
 
 - [dns-operations](https://lists.dns-oarc.net/pipermail/dns-operations/),
   DNS-OARC's public list for DNS operators, from February 2006;
@@ -30,8 +30,17 @@ It holds twelve lists:
 - [pdns-users](https://mailman.powerdns.com/pipermail/pdns-users/) and
   [dnsdist](https://mailman.powerdns.com/pipermail/dnsdist/), PowerDNS's
   lists for users of its software, from 2003 and 2015;
-- [knot-dns-users](https://lists.nic.cz/hyperkitty/list/knot-dns-users@lists.nic.cz/),
-  CZ.NIC's list for users of Knot DNS, from November 2011;
+- [knot-dns-users](https://lists.nic.cz/hyperkitty/list/knot-dns-users@lists.nic.cz/)
+  and
+  [knot-resolver-users](https://lists.nic.cz/hyperkitty/list/knot-resolver-users@lists.nic.cz/),
+  CZ.NIC's lists for users of its software, from 2011 and 2018;
+- [dnsmasq-discuss](https://lists.thekelleys.org.uk/pipermail/dnsmasq-discuss/),
+  for users and developers of dnsmasq, from October 2004;
+- [getdns-users](https://lists.getdnsapi.net/pipermail/users/), for users
+  of the getdns library and Stubby, from February 2014;
+- [ksk-rollover](https://lists.icann.org/hyperkitty/list/ksk-rollover@icann.org/),
+  ICANN's list about changing the root zone's key-signing key, from
+  September 2014;
 - [opendnssec-user](https://lists.nlnetlabs.nl/pipermail/opendnssec-user/),
   for users of OpenDNSSEC, at NLnet Labs, from July 2009;
 - [unbound-users](https://lists.nlnetlabs.nl/pipermail/unbound-users/),
@@ -39,7 +48,16 @@ It holds twelve lists:
   [ldns-users](https://lists.nlnetlabs.nl/pipermail/ldns-users/) and
   [dnssec-trigger](https://lists.nlnetlabs.nl/pipermail/dnssec-trigger/),
   NLnet Labs' lists for users of its software, from 2003 until they
-  closed in 2026.
+  closed in 2026;
+- and some that have ended:
+  [bind-workers](https://lists.isc.org/pipermail/bind-workers/) (1999 to
+  2022), [bind10-dev](https://lists.isc.org/pipermail/bind10-dev/) and
+  [bind10-users](https://lists.isc.org/pipermail/bind10-users/) (2009 to
+  2014) at ISC; [pdns-dev](https://mailman.powerdns.com/pipermail/pdns-dev/)
+  (2003 to 2021) at PowerDNS; and
+  [dsc](https://lists.dns-oarc.net/pipermail/dsc/) and
+  [dnscap-users](https://lists.dns-oarc.net/pipermail/dnscap-users/) (2006
+  to 2024) at DNS-OARC.
 
 Searches are answered from tīeke's own index and never reach the
 archive's server. The design and its reasons are in

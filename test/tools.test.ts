@@ -21,6 +21,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { filedUnder } from "../src/archive.ts";
 import { indexMonth, monthsOf } from "../src/crawl.ts";
 import { matchFor, terms } from "../src/query.ts";
 import { SOURCES } from "../src/sources.ts";
@@ -285,10 +286,35 @@ test("the lists are told apart, and their archives are ones we can read",
 		assert.match(s.list, /^[a-z0-9-]{1,40}$/);
 		assert.match(s.base, s.kind === "hyperkitty" ?
 		    /^https:\/\/[a-z.-]+\/(archives|hyperkitty)\/list\/[a-z0-9-]+@[a-z.-]+\/$/ :
-		    new RegExp(`^https://[a-z.-]+/pipermail/${s.list}/$`));
-		assert.ok(monthsOf(s, now).length > 100);
-		assert.equal(monthsOf(s, now).at(-1), s.last ?? "2026-12");
+		    new RegExp("^https://[a-z.-]+/pipermail/" +
+		    `${s.list === "getdns-users" ? "users" : s.list}/$`));
+		assert.ok(monthsOf(s, now).length > 50);
+		for (const m of [s.first, s.last ?? s.first])
+			assert.equal(filedUnder(s, m), m);
+		assert.ok(!s.quarterly || s.kind === undefined);
+		assert.equal(monthsOf(s, now).at(-1), s.last ??
+		    (s.quarterly ? "2026-10" : "2026-12"));
 	}
+});
+
+test("a list filed by the quarter", async () => {
+	const x = new World();
+	const c = { store: x.store, now };
+	const s = SOURCES.find((y) => y.quarterly) as typeof SOURCES[0];
+	await put(x, "2026-10", OCT, 100, s);
+	/* Any of its months gives the quarter. */
+	for (const month of ["2026-10", "2026-11", "2026-12"])
+		assert.match(await read(c, { month, list: s.list }),
+		    /^dnsmasq-discuss in 2026q4: 2 messages.*2026q4\/thread\.html\n/s);
+	assert.match(await read(c, { month: "2026-09", list: s.list }),
+	    /^No messages are held for dnsmasq-discuss in 2026q3\./);
+	await assert.rejects(read(c, { month: "2004-09", list: s.list }),
+	    /runs from 2004-10 to 2026-10/);
+	const link = `${s.base}2026q4/000100.html`;
+	assert.ok((await read(c, { message: link })).includes(link));
+	await assert.rejects(read(c, { message:
+	    `${s.base}2026q3/000100.html` }), /is not held here/);
+	assert.match(await lists(c), /Fetched so far: 1 of its 89 quarters/);
 });
 
 test("each query reads what it must, not the whole list", async () => {

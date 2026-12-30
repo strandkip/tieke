@@ -1,6 +1,6 @@
 # 0007. PowerDNS's, Knot DNS's and OpenDNSSEC's lists
 
-- **Status:** Proposed. Joe asked for PowerDNS's and Knot DNS's lists, and
+- **Status:** Accepted. Joe asked for PowerDNS's and Knot DNS's lists, and
   for others about operations and implementation (30 December 2026)
 - **Recorded:** 30 December 2026
 

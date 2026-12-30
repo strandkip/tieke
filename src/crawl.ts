@@ -88,9 +88,12 @@ export interface Task {
 	row: MonthRow | undefined;
 }
 
-/* The months a list has had, up to now or to when it closed. */
-export function monthsOf(s: Pick<Source, "first" | "last">, now: number):
-    string[] {
+/*
+ * The months a list has had, up to now or to when it closed; or the
+ * first month of each quarter, if it is filed by the quarter.
+ */
+export function monthsOf(s: Pick<Source, "first" | "last" | "quarterly">,
+    now: number): string[] {
 	const today = new Date(now).toISOString().slice(0, 7);
 	const last = s.last !== undefined && s.last < today ? s.last : today;
 	const out: string[] = [];
@@ -100,8 +103,9 @@ export function monthsOf(s: Pick<Source, "first" | "last">, now: number):
 		if (month > last)
 			return out;
 		out.push(month);
-		if (++m > 12) {
-			m = 1;
+		m += s.quarterly ? 3 : 1;
+		if (m > 12) {
+			m -= 12;
 			y++;
 		}
 	}
@@ -120,8 +124,10 @@ export function nextTask(now: number, source: Source,
 	/* The current month, and for some days the one before; or neither. */
 	const today = Math.floor(now / DAY) * DAY + DAILY;
 	const due = now >= today ? today : today - DAY;
+	const date = new Date(now);
+	const begun = date.toISOString().slice(0, 7) === months[0];
 	const live = source.last !== undefined ? 0 :
-	    new Date(now).getUTCDate() <= TAIL_DAYS ? 2 : 1;
+	    begun && date.getUTCDate() <= TAIL_DAYS ? 2 : 1;
 	for (const m of months.slice(0, live))
 		if ((by.get(m)?.checked ?? 0) < due)
 			return task(m, "text");
