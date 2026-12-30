@@ -101,7 +101,9 @@ NOT FOUND.`;
 export function extract(text: string, wanted: string, most: number): string {
 	if (text.length <= most)
 		return text;
-	const lines = text.split("\n").map((l) => l.slice(0, most / 4));
+	/* Some mail programs send a whole paragraph as one line. */
+	const wide = new RegExp(".{1,150}(?:\\s+|$)|.{1,150}", "gu");
+	const lines = text.split("\n").flatMap((l) => l.match(wide) ?? [""]);
 	const low = lines.map((l) => l.toLowerCase());
 	const score = lines.map(() => 0);
 	const words = new Set(wanted.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu));

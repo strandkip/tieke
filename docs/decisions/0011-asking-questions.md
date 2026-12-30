@@ -26,8 +26,7 @@ every message that was read.
 
 - A paragraph that cites none of the messages it was given is not shown, nor
   is an answer that says they do not answer the question. The page says that
-  the lists
-  do not seem to answer it.
+  the lists do not seem to answer it.
 - The page says that a model wrote it, and that it can be wrong.
 - Step 4, and the choice of lines in step 3, came from the first real
   question (30 December 2026). Asked why Unbound logged validation failures

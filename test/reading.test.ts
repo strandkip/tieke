@@ -355,7 +355,12 @@ test("the part of a long message that a question is about", () => {
 	assert.match(got, /^Hi,\nVersion 2 is out\./);
 	assert.match(got, /\n\.\.\.\n[^]*#1130[^\n]*\n  failure" for/);
 	assert.equal(extract("Short.", "x", 600), "Short.");
-	assert.equal(extract("x".repeat(9000), "xxx", 600).length, 150);
+	/* In the middle of a line that is a whole paragraph, too. */
+	const long = `${"some words ".repeat(300)}the cure is here, ` +
+	    "more words ".repeat(300);
+	const part = extract(`${long}\n${"x".repeat(9000)}`, "cure", 600);
+	assert.match(part, /the cure is here/);
+	assert.ok(part.length <= 600);
 });
 
 test("a question that is not to be asked", async () => {
