@@ -33,12 +33,12 @@
 import { header, MAX_MESSAGE, type Message, parseMbox } from "./pipermail.ts";
 
 /* From liman@example.org Wed May  5 16:28:01 1999: when it was archived. */
-const SEPARATOR = new RegExp("^From \\S.* (?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) " +
+export const SEPARATOR = new RegExp("^From \\S.* (?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) " +
     "(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) ([ 0-9][0-9]) " +
     "([0-9]{2}):([0-9]{2}):([0-9]{2}) ([0-9]{4})$");
 
 /* The most parts of a message that are looked at. */
-const MAX_PARTS = 100;
+export const MAX_PARTS = 100;
 
 /*
  * The most of a part that is decoded. A character may take nine to
@@ -47,7 +47,7 @@ const MAX_PARTS = 100;
 const MAX_PART = 10 * MAX_MESSAGE;
 
 /* Lines put together, as far as MAX_PART. */
-function join(lines: string[]): string {
+export function join(lines: string[]): string {
 	let size = 0;
 	let n = 0;
 	while (n < lines.length && size <= MAX_PART)
@@ -75,7 +75,8 @@ function bytes(s: string): Uint8Array {
 const whole = (s: string) => s.length % 4 === 0 || s.length < MAX_PART / 2 ?
     s : s.slice(0, s.length & ~3);
 
-function decode(text: string, encoding: string, charset: string): string {
+export function decode(text: string, encoding: string, charset: string):
+    string {
 	try {
 		const d = new TextDecoder(charset);
 		if (encoding === "base64")

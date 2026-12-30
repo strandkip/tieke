@@ -152,6 +152,8 @@ const textKey = (list: string, month: string) =>
 const indexKey = (list: string, month: string) =>
     `pipermail/${list}/${month}.html`;
 
+const parcelKey = (list: string) => `given/${list}.tar`;
+
 /* A message's row number: the same however often it is indexed. */
 export function rowId(source: Source, month: string, seq: number): number {
 	return (source.number * 1e6 + Number(month.replace("-", ""))) * 1e5 +
@@ -281,6 +283,25 @@ export class Store {
 		    .bind(list, month).run();
 	}
 
+	/*
+	 * An archive that was given to us, as put in R2 by hand: its ETag if
+	 * it has not been opened yet, or null.
+	 */
+	async parcel(list: string): Promise<string | null> {
+		const o = await this.r2.head(parcelKey(list));
+		return o === null || o.etag === await this.get(`opened ${list}`) ?
+		    null : o.etag;
+	}
+
+	async openParcel(list: string): Promise<Uint8Array | null> {
+		const o = await this.r2.get(parcelKey(list));
+		return o === null ? null : new Uint8Array(await o.arrayBuffer());
+	}
+
+	opened(list: string, etag: string): Promise<void> {
+		return this.set(`opened ${list}`, etag);
+	}
+
 	/* The newest month whose files are here and whose index is not. */
 	async unindexed(list: string, parser: number): Promise<string | null> {
 		return this.db.prepare("SELECT month FROM months WHERE list = ? " +
@@ -311,8 +332,9 @@ export class Store {
 		const gone = new Set((await this.db.prepare(
 		    "SELECT msgid FROM withheld WHERE list = ?").bind(list)
 		    .all<{ msgid: string }>()).results.map((r) => r.msgid));
-		const kept = ms.filter((m) => m.msgid === null ||
-		    !gone.has(m.msgid));
+		/* Some old messages have no Message-ID, and go by their page. */
+		const kept = ms.filter((m) => !gone.has(m.msgid ??
+		    `page ${m.page}`));
 		const lo = rowId(source, month, 0);
 		const hi = rowId(source, month, 99999);
 		const work = [

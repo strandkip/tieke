@@ -28,8 +28,13 @@ export interface Source {
 	about: string;
 	/* Its archive, with a final slash. */
 	base: string;
-	/* Mailman 3's archive; without this, Mailman 2's pipermail. */
-	kind?: "hyperkitty";
+	/*
+	 * Mailman 3's archive; or one that was given to us, whose `base` is
+	 * then our own pages; without this, Mailman 2's pipermail.
+	 */
+	kind?: "hyperkitty" | "given";
+	/* Who gave it to us, if they are to be thanked by name. */
+	from?: string;
 	/*
 	 * Filed by the quarter, as pipermail can. Each goes by its first
 	 * month here, so `first` and `last` must be such months.
@@ -142,7 +147,17 @@ export const SOURCES: Source[] = [
 	    about: "for users of the getdns library and Stubby",
 	    base: "https://lists.getdnsapi.net/pipermail/users/",
 	    first: "2014-02" },
+	/* Decision 0012. */
+	{ number: 23, list: "namedroppers", kind: "given", from: "Randy Bush",
+	    about: "where the DNS was designed and argued over, from 1983 " +
+	    "until 2011",
+	    base: "https://antiquery.org/pipermail/namedroppers/",
+	    reading: true,
+	    first: "1983-03", last: "2011-07" },
 ];
+
+/* The lists that are fetched from somebody's server. */
+export const CRAWLED = SOURCES.filter((s) => s.kind !== "given");
 
 export const originOf = (s: Source): string => new URL(s.base).origin;
 

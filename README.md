@@ -18,7 +18,7 @@ the DNS.
 | `dns_mail_read` | One message, by its link or its ID, with an outline of its thread; the whole thread, without what the messages quote from each other; or a list's month. |
 | `dns_mail_lists` | The lists held, the dates each covers, and when its archive was last asked for news. |
 
-It holds 22 lists:
+It holds 23 lists:
 
 - [dns-operations](https://lists.dns-oarc.net/pipermail/dns-operations/),
   DNS-OARC's public list for DNS operators, from February 2006;
@@ -58,7 +58,11 @@ It holds 22 lists:
   (2003 to 2021) at PowerDNS; and
   [dsc](https://lists.dns-oarc.net/pipermail/dsc/) and
   [dnscap-users](https://lists.dns-oarc.net/pipermail/dnscap-users/) (2006
-  to 2024) at DNS-OARC.
+  to 2024) at DNS-OARC;
+- [namedroppers](https://antiquery.org/pipermail/namedroppers/), where the
+  DNS was designed and argued over, from March 1983 to July 2011, with some
+  gaps. Randy Bush gave it to us as mailbox files, and its pages are our own
+  ([docs/given.md](docs/given.md)).
 
 Searches are answered from tīeke's own index and never reach the
 archive's server. The design and its reasons are in

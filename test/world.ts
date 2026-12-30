@@ -25,6 +25,7 @@
  * and people are all made up.
  */
 
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { gzipSync } from "node:zlib";
@@ -98,6 +99,11 @@ export class World {
 				const v = this.r2.get(k);
 				return v === undefined ? null : { arrayBuffer: async () =>
 				    v.slice().buffer };
+			},
+			head: async (k: string) => {
+				const v = this.r2.get(k);
+				return v === undefined ? null : { etag: createHash("md5")
+				    .update(v).digest("hex") };
 			},
 			delete: async (k: string) => {
 				this.r2.delete(k);

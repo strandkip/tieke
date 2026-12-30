@@ -241,8 +241,11 @@ ${STYLE}
 ${main}
 </main>
 <footer>
-<p>${s ? `A copy of <a href="${esc(s.base)}">the list's own archive</a>. ` :
-	    ""}The messages belong to the people who wrote them. To report a
+<p>${s === undefined ? "" : s.kind === "given" ? "The list's mailbox " +
+	    `files came from ${esc(s.from ?? "a reader")}, with our thanks. ` +
+	    "They have some gaps, and many answers are put with what they " +
+	    "answer by their subject alone. " :
+	    `A copy of <a href="${esc(s.base)}">the list's own archive</a>. `}The messages belong to the people who wrote them. To report a
 problem, or to have a message taken out, open an <a href="${ISSUES}">issue</a>
 or write to <a href="mailto:${CONTACT}">${CONTACT}</a>.</p>
 </footer>
