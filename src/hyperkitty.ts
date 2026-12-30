@@ -30,7 +30,7 @@
  * As in pipermail.ts, nothing here throws, and the work is bounded.
  */
 
-import { header, type Message, parseMbox } from "./pipermail.ts";
+import { header, MAX_MESSAGE, type Message, parseMbox } from "./pipermail.ts";
 
 /* From liman@example.org Wed May  5 16:28:01 1999: when it was archived. */
 const SEPARATOR = new RegExp("^From \\S.* (?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) " +
@@ -39,6 +39,21 @@ const SEPARATOR = new RegExp("^From \\S.* (?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) " +
 
 /* The most parts of a message that are looked at. */
 const MAX_PARTS = 100;
+
+/*
+ * The most of a part that is decoded. A character may take nine to
+ * write, so this still gives more than is kept.
+ */
+const MAX_PART = 10 * MAX_MESSAGE;
+
+/* Lines put together, as far as MAX_PART. */
+function join(lines: string[]): string {
+	let size = 0;
+	let n = 0;
+	while (n < lines.length && size <= MAX_PART)
+		size += lines[n++].length + 1;
+	return lines.slice(0, n).join("\n").slice(0, MAX_PART);
+}
 
 /* Name <name@example.org>, or an address alone. */
 function from(value: string): { address: string; author: string } {
@@ -56,11 +71,15 @@ function bytes(s: string): Uint8Array {
 	return Uint8Array.from(s, (c) => c.charCodeAt(0));
 }
 
+/* Base64 goes by fours; what was cut in the middle of one is dropped. */
+const whole = (s: string) => s.length % 4 === 0 || s.length < MAX_PART / 2 ?
+    s : s.slice(0, s.length & ~3);
+
 function decode(text: string, encoding: string, charset: string): string {
 	try {
 		const d = new TextDecoder(charset);
 		if (encoding === "base64")
-			return d.decode(bytes(atob(text.replace(/\s+/g, ""))));
+			return d.decode(bytes(atob(whole(text.replace(/\s+/g, "")))));
 		if (encoding === "quoted-printable")
 			return text.replace(/=\n/g, "")
 			    .replace(/(?:=[0-9a-f]{2})+/gi, (run) => d.decode(
@@ -92,7 +111,7 @@ function part(lines: string[]): Part {
 	return {
 		type: type.split(";", 1)[0].trim().toLowerCase(),
 		name: file === null ? "" : header(file[1]).slice(0, 200),
-		text: () => decode(lines.slice(end + 1).join("\n"),
+		text: () => decode(join(lines.slice(end + 1)),
 		    field("content-transfer-encoding").toLowerCase(),
 		    /charset="?([^"\s;]{1,40})/i.exec(type)?.[1] ?? "utf-8"),
 	};

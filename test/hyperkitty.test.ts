@@ -96,6 +96,13 @@ test("an export: how a body is encoded, and what is attached", () => {
 	assert.equal(body(txt), "\n\n[Attached, and not held here: zone.txt " +
 	    "(text/plain)]");
 	assert.match(body(part(PLAIN, "7bit", ""), html), /attachment\.html/);
+	/* Only so much of a very long one is decoded, and it is still read. */
+	for (const [encoding, line] of [["base64", `${btoa("a".repeat(54))}\n`],
+	    ["quoted-printable", `${"=61".repeat(24)}=\n`]]) {
+		const long = body(part(PLAIN, encoding,
+		    line.repeat(6_000_000 / line.length)));
+		assert.match(long, /^a{400000}\n\n\[cut here/);
+	}
 	/* One that is cut short. */
 	const cut = exportOf([OCT[0]]).split("time out")[0];
 	assert.equal(parseExport(cut)[0].body, "Our resolvers");

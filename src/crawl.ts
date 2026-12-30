@@ -47,7 +47,8 @@ export const DAILY = 4.5 * HOUR;
 export const TAIL_DAYS = 3;
 export const TIMEOUT = 30_000;
 export const MAX_FILE = 4 * 1024 * 1024;
-export const MAX_TEXT = 24 * 1024 * 1024;
+/* A Worker has 128 MB. The largest month held has under 4 MB of text. */
+export const MAX_TEXT = 12 * 1024 * 1024;
 /* A run may outlast its minute; the next must not overlap it. */
 const LEASE = 5 * 60_000;
 
