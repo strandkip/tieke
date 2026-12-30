@@ -1,0 +1,14 @@
+# What this repository is and where it stands, for its GitHub
+# description and topics and for https://github.com/strandkip. Keep it
+# true: change it in the same pull request as the work that changes it.
+# The keys are described in tools/profile in strandkip/conventions.
+rank: 77
+description: DNS mailing lists, for agents. A remote MCP server that searches the archives where DNS operators talk to each other, starting with DNS-OARC's dns-operations.
+state: new
+homepage: https://tieke.mcp.strandkip.nl/mcp
+agents: DNS mailing lists, for agents. A remote MCP server with three
+agents: tools: `dns_mail_search` (messages by words, author and date),
+agents: `dns_mail_read` (a message, its thread, or a month) and
+agents: `dns_mail_lists` (what is held). Streamable HTTP, no
+agents: authentication, rate limited. A person adds it to an MCP client
+agents: as a custom connector; you cannot add it yourself.

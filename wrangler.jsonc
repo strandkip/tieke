@@ -1,0 +1,52 @@
+// tīeke on Cloudflare Workers. See docs/setup.md for deploying it.
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "tieke",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": true,
+	"preview_urls": false,
+	"send_metrics": false,
+	// Nothing is logged: no Workers Logs, no Logpush, no tail consumers.
+	"observability": { "enabled": false },
+	// The crawler, which makes at most one request each time and mostly
+	// none (src/crawl.ts).
+	"triggers": { "crons": ["* * * * *"] },
+	// The pages' icon, favicons and fonts, served as static assets
+	// before the Worker runs. A file put in public/ is served to
+	// anyone, so test/app.test.ts holds public/ to the list of files
+	// the pages use.
+	"assets": { "directory": "./public" },
+	// The archives' files, as received. Never public.
+	"r2_buckets": [
+		{ "binding": "ARCHIVE", "bucket_name": "tieke" }
+	],
+	// The index. database_id is from the dashboard: docs/setup.md.
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "tieke",
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "migrations"
+		}
+	],
+	// Per client address. namespace_id is any number unique within the
+	// account. These must agree with src/limits.ts, which the front page
+	// and the error messages quote; test/app.test.ts checks that.
+	"ratelimits": [
+		// Requests to /mcp: REQUESTS_PER_MINUTE.
+		{
+			"name": "LIMITER",
+			"namespace_id": "1171",
+			"simple": { "limit": 120, "period": 60 }
+		},
+		// dns_mail_search calls: SEARCHES_PER_MINUTE.
+		{
+			"name": "SEARCH_LIMITER",
+			"namespace_id": "1172",
+			"simple": { "limit": 30, "period": 60 }
+		}
+	],
+	// The largest month takes well under a second to index.
+	"limits": { "cpu_ms": 30000 }
+}
