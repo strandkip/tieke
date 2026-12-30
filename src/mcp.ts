@@ -30,7 +30,7 @@ import { SOURCES } from "./sources.ts";
 import { type Args, InputError } from "./text.ts";
 import { type Ctx, lists, read, search } from "./tools.ts";
 
-export const VERSION = "0.4.0";
+export const VERSION = "0.5.0";
 
 export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26",
     "2024-11-05"];

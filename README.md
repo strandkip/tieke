@@ -17,7 +17,7 @@ guards ancient treasure.
 | `dns_mail_read` | One message, by its link or its ID, with an outline of its thread; the whole thread, without what the messages quote from each other; or a list's month. |
 | `dns_mail_lists` | The lists held, the dates each covers, and when its archive was last asked for news. |
 
-It holds eight lists:
+It holds twelve lists:
 
 - [dns-operations](https://lists.dns-oarc.net/pipermail/dns-operations/),
   DNS-OARC's public list for DNS operators, from February 2006;
@@ -27,6 +27,13 @@ It holds eight lists:
   RIPE DNS working group's list, from June 1992;
 - [bind-users](https://lists.isc.org/pipermail/bind-users/), ISC's list
   for users of BIND 9, from 1999;
+- [pdns-users](https://mailman.powerdns.com/pipermail/pdns-users/) and
+  [dnsdist](https://mailman.powerdns.com/pipermail/dnsdist/), PowerDNS's
+  lists for users of its software, from 2003 and 2015;
+- [knot-dns-users](https://lists.nic.cz/hyperkitty/list/knot-dns-users@lists.nic.cz/),
+  CZ.NIC's list for users of Knot DNS, from November 2011;
+- [opendnssec-user](https://lists.nlnetlabs.nl/pipermail/opendnssec-user/),
+  for users of OpenDNSSEC, at NLnet Labs, from July 2009;
 - [unbound-users](https://lists.nlnetlabs.nl/pipermail/unbound-users/),
   [nsd-users](https://lists.nlnetlabs.nl/pipermail/nsd-users/),
   [ldns-users](https://lists.nlnetlabs.nl/pipermail/ldns-users/) and

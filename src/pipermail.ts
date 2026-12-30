@@ -171,7 +171,7 @@ export function parseMbox(text: string, re: RegExp, read: Read): Message[] {
 	return out;
 }
 
-/* The messages in a month's date index, in the order of their numbers. */
+/* The messages in a month's date index, in the order it lists them. */
 export function parseIndex(html: string): Entry[] {
 	const out: Entry[] = [];
 	for (const part of html.split(/<LI>/i).slice(1)) {
@@ -189,7 +189,7 @@ export function parseIndex(html: string): Entry[] {
 		    author: header(entities(rest.slice(i + 3)
 			.split("<", 1)[0])) });
 	}
-	return out.sort((x, y) => Number(x.page) - Number(y.page));
+	return out;
 }
 
 /* Letters and digits alone, so that odd encodings still compare equal. */
@@ -201,20 +201,36 @@ function key(author: string, subject: string): string {
 const MAX_TABLE = 9_000_000;
 
 /*
- * Gives messages their pages' numbers. Both lists are in the order in
- * which the archive took the messages, but either may hold some that
- * the other does not: the index is written as mail arrives and the text
- * file once a day. So this finds the longest common subsequence by
- * author and subject, and then fills in runs of the same length between
- * matches, where only the text differed. A message that still has no
- * match gets no number, rather than a guess.
+ * Gives messages their pages' numbers. The text file is in the order in
+ * which the index lists the messages, by date, or in the order of their
+ * numbers. These are nearly always the same, but not where an archive
+ * was put together from pieces, as PowerDNS's was. So it is lined up
+ * with both, and the one that finds more pages is kept.
  */
 export function addPages(ms: Message[], es: Entry[]): void {
+	const listed = lineUp(ms, es);
+	const numbered = lineUp(ms, [...es].sort((x, y) =>
+	    Number(x.page) - Number(y.page)));
+	const found = (p: (string | null)[]) => p.filter((x) => x !== null).length;
+	const best = found(listed) > found(numbered) ? listed : numbered;
+	ms.forEach((m, i) => { m.page = best[i]; });
+}
+
+/*
+ * The page of each message, where both lists are in the same order. But
+ * either may hold some that the other does not: the index is written as
+ * mail arrives and the text file once a day. So this finds the longest
+ * common subsequence by author and subject, and then fills in runs of
+ * the same length between matches, where only the text differed. A
+ * message that still has no match gets no number, rather than a guess.
+ */
+function lineUp(ms: Message[], es: Entry[]): (string | null)[] {
+	const out: (string | null)[] = ms.map(() => null);
 	const n = ms.length;
 	const m = es.length;
 	const w = m + 1;
 	if ((n + 1) * w > MAX_TABLE)
-		return;
+		return out;
 	const a = ms.map((x) => key(x.author, x.subject));
 	const b = es.map((x) => key(x.author, x.subject));
 	const t = new Uint16Array((n + 1) * w);
@@ -232,15 +248,20 @@ export function addPages(ms: Message[], es: Entry[]): void {
 			j++;
 	}
 	pairs.push([n, m]);
+	/* One that the other list has elsewhere is out of order, not reworded. */
+	const texts = new Set(a);
+	const pages = new Set(b);
 	for (let k = 1; k < pairs.length; k++) {
 		const [i0, j0] = pairs[k - 1];
 		const [i1, j1] = pairs[k];
 		if (i1 - i0 === j1 - j0)
 			for (let d = 1; d < i1 - i0; d++)
-				ms[i0 + d].page = es[j0 + d].page;
+				if (!pages.has(a[i0 + d]) && !texts.has(b[j0 + d]))
+					out[i0 + d] = es[j0 + d].page;
 		if (i1 < n)
-			ms[i1].page = es[j1].page;
+			out[i1] = es[j1].page;
 	}
+	return out;
 }
 
 /*

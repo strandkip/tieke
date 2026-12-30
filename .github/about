@@ -3,7 +3,7 @@
 # true: change it in the same pull request as the work that changes it.
 # The keys are described in tools/profile in strandkip/conventions.
 rank: 77
-description: DNS mailing lists, for agents. A remote MCP server that searches the archives where DNS operators talk to each other: DNS-OARC's, RIPE's, ISC's and NLnet Labs' lists.
+description: DNS mailing lists, for agents. A remote MCP server that searches the archives where DNS operators talk to each other: DNS-OARC's, RIPE's, and those for users of BIND, Unbound, NSD, PowerDNS and Knot DNS.
 state: live
 homepage: https://tieke.mcp.strandkip.nl/mcp
 agents: DNS mailing lists, for agents. A remote MCP server with three
