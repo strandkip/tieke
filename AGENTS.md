@@ -61,8 +61,8 @@ more than its speed.
   page: some months hold a message twice (April 2020 does), and the index
   can be newer than the text. `addPages` matches them by author and
   subject; do not go back to counting.
-- Mark a list `reading` only once Joe says that its owner has agreed, or
-  while `READING_OPEN` is `no`. Never set that to `yes` without Joe's word.
+- Mark a list `reading` only once Joe says so. Never set `READING_OPEN` to
+  `yes`, or link to those pages from anywhere, without Joe's word.
   Everything of a message goes into a page through `esc()`.
 - In SQL that joins, use `CROSS JOIN` to fix the order. SQLite chose to
   read the whole list for each message of a thread, and to repeat the

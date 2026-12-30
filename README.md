@@ -64,7 +64,7 @@ archive's server. The design and its reasons are in
 [docs/decisions/0002-design.md](docs/decisions/0002-design.md).
 
 There are pages for people to read some of the archives in, too, on a host
-name of their own. They are not open yet:
+name of their own. They are being tried out, and not announced yet:
 [docs/decisions/0009-pages-for-reading.md](docs/decisions/0009-pages-for-reading.md).
 
 ## The crawler

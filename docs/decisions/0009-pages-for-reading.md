@@ -18,8 +18,10 @@ It is for mailing lists' archives and other archived writing about the DNS
 (Joe, 30 December 2026). The front page has mailing lists under a heading
 of their own, which leaves room for the rest.
 
-They are shut until `READING_OPEN` is `yes`, which waits until whoever runs
-the lists has agreed.
+They are unlisted at first: anyone who knows the address can read them, but
+nothing links to them, and robots are told to keep out ("nobody knows it is
+there until we tell them": Joe, 30 December 2026). They are announced, and
+`READING_OPEN` becomes `yes`, only once whoever runs the lists has agreed.
 
 ## Reason
 
@@ -30,8 +32,9 @@ person following an old link. If a list's owner would like its archive to
 stay on the web, it can stay here.
 
 Searching a list and linking to its archive is one thing. Publishing the
-archive again is another, and needs the owner's agreement, though the
-messages belong to those who wrote them.
+archive again is another, and wants the owner's agreement, though the
+messages belong to those who wrote them. Something real to look at makes
+that easier to ask for.
 
 ## How
 
@@ -41,11 +44,10 @@ messages belong to those who wrote them.
   `/pipermail/unbound-users/2017-March/004685.html`, so that one redirect at
   the old server keeps every link to a message working. Its thread, date,
   subject and author indexes are there too.
-- **Shut means shut.** Cloudflare Access guards the name, for the few who
-  are shown it. The Worker refuses a request without the header that Access
-  adds. Anyone could forge the header if Access were not there, so it is
-  only a guard against setting the name up in the wrong order. Until it is
-  open, every page also tells robots to keep out, and is not cached.
+- **Unlisted.** Every page says `noindex`, in a header and in the HTML, and
+  is not cached. `READING_OPEN` set to `no` shuts them altogether, with a
+  403. A lock, such as Cloudflare Access, was considered and left out as more
+  to look after than it was worth.
 - **What is in a message is hostile.** All of it is escaped, the
   Content-Security-Policy allows no script, and forged loops of replies are
   cut.

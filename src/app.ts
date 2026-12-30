@@ -44,7 +44,7 @@ export interface Env {
 	SEARCH_LIMITER?: RateLimit;
 	/* The host name of the pages for reading; none if it is not set. */
 	READING_HOST?: string;
-	/* "yes" once they are for everybody. */
+	/* Who may read them: "no" (nobody), "unlisted" or "yes". */
 	READING_OPEN?: string;
 }
 
@@ -66,7 +66,11 @@ const CSP = "default-src 'none'; style-src 'unsafe-inline'; " +
     "img-src 'self'; font-src 'self'; " +
     "base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-/* The pages for people to read the archives in: src/reading.ts. */
+/*
+ * The pages for people to read the archives in: src/reading.ts. Unlisted,
+ * anyone who knows the address may read them, and robots are told to keep
+ * out.
+ */
 async function reading(req: Request, url: URL, env: Env, now: number):
     Promise<Response> {
 	const open = env.READING_OPEN === "yes";
@@ -85,12 +89,7 @@ async function reading(req: Request, url: URL, env: Env, now: number):
 	if (req.method !== "GET" && req.method !== "HEAD")
 		return plain(405, "method not allowed\n",
 		    { allow: "GET, HEAD" });
-	/*
-	 * Cloudflare Access guards the name until then, and adds this. It
-	 * proves nothing by itself: it is here so that the pages stay shut
-	 * if the name is ever set up without Access.
-	 */
-	if (!open && !req.headers.has("cf-access-jwt-assertion"))
+	if (!open && env.READING_OPEN !== "unlisted")
 		return plain(403, "not open yet\n");
 	const key = clientKey(req.headers.get("cf-connecting-ip"));
 	const limiter = url.pathname === "/search" ? env.SEARCH_LIMITER :

@@ -74,8 +74,10 @@ test("shut until it is opened", async () => {
 			assert.equal(r.status, 403);
 			assert.equal(await r.text(), "not open yet\n");
 		}
-		const r = await go("/", e,
-		    { headers: { "cf-access-jwt-assertion": "x" } });
+	}
+	/* Unlisted, it can be read, and every page tells robots to keep out. */
+	for (const path of ["/", "/pipermail/nsd-users/2017-March/000100.html"]) {
+		const r = await go(path, env({ READING_OPEN: "unlisted" }));
 		assert.equal(r.status, 200);
 		assert.match(r.headers.get("x-robots-tag")!, /noindex/);
 		assert.equal(r.headers.get("cache-control"), "private, no-store");
