@@ -35,6 +35,8 @@ export interface Source {
 	 * month here, so `first` and `last` must be such months.
 	 */
 	quarterly?: true;
+	/* Its messages may be read here, by people (docs/decisions/0009). */
+	reading?: true;
 	/* Its first month, YYYY-MM. */
 	first: string;
 	/* Its last, if it has closed: it is not asked for news any more. */
@@ -58,18 +60,22 @@ export const SOURCES: Source[] = [
 	{ number: 4, list: "unbound-users",
 	    about: "NLnet Labs' list for users of Unbound, closed in 2026",
 	    base: "https://lists.nlnetlabs.nl/pipermail/unbound-users/",
+	    reading: true,
 	    first: "2007-11", last: "2026-09" },
 	{ number: 5, list: "nsd-users",
 	    about: "NLnet Labs' list for users of NSD, closed in 2026",
 	    base: "https://lists.nlnetlabs.nl/pipermail/nsd-users/",
+	    reading: true,
 	    first: "2003-07", last: "2026-04" },
 	{ number: 6, list: "ldns-users",
 	    about: "NLnet Labs' list for users of ldns, closed in 2026",
 	    base: "https://lists.nlnetlabs.nl/pipermail/ldns-users/",
+	    reading: true,
 	    first: "2005-05", last: "2026-01" },
 	{ number: 7, list: "dnssec-trigger",
 	    about: "NLnet Labs' list for users of dnssec-trigger, closed in 2026",
 	    base: "https://lists.nlnetlabs.nl/pipermail/dnssec-trigger/",
+	    reading: true,
 	    first: "2011-09", last: "2026-01" },
 	{ number: 8, list: "dns-wg", kind: "hyperkitty",
 	    about: "the RIPE DNS working group's list",
@@ -91,6 +97,7 @@ export const SOURCES: Source[] = [
 	{ number: 12, list: "opendnssec-user",
 	    about: "for users of OpenDNSSEC, at NLnet Labs",
 	    base: "https://lists.nlnetlabs.nl/pipermail/opendnssec-user/",
+	    reading: true,
 	    first: "2009-07" },
 	{ number: 13, list: "knot-resolver-users", kind: "hyperkitty",
 	    about: "CZ.NIC's list for users of Knot Resolver",

@@ -1,6 +1,6 @@
 # 0008. More lists about operations and implementation
 
-- **Status:** Proposed. Joe asked for suggestions, to "concentrate on
+- **Status:** Accepted. Joe asked for suggestions, to "concentrate on
   operations and implementation, not standards or policy", and for
   ksk-rollover (30 December 2026)
 - **Recorded:** 30 December 2026

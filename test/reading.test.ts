@@ -1,0 +1,220 @@
+/*
+ * Copyright (c) 2026 Joe Abley
+ *
+ * Permission to use, copy, modify, and distribute this software for any
+ * purpose with or without fee is hereby granted, provided that the above
+ * copyright notice and this permission notice appear in all copies.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+ * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+ * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+ * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+ * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+ *
+ * Where any part of this software is not protected by copyright, the
+ * author claims no rights in it, and anyone may use, copy, modify and
+ * distribute it for any purpose without restriction. The disclaimer
+ * above applies to it too.
+ */
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { gzipSync } from "node:zlib";
+import { type Env, handleRequest } from "../src/app.ts";
+import { indexMonth } from "../src/crawl.ts";
+import { bodyHtml, threads, untagged } from "../src/reading.ts";
+import { SOURCES, sourceOf } from "../src/sources.ts";
+import type { Reply } from "../src/store.ts";
+import { at, indexOf, mail, type Mail, textOf, World } from "./world.ts";
+
+const now = at("2026-12-10 12:00");
+const HOST = "lists.example";
+const NSD = sourceOf("nsd-users")!;
+const HOSTILE = "\"><script>alert(1)</script><b onload='x'>";
+
+async function put(w: World, list: string, month: string, ms: Mail[],
+    index: Mail[] = ms): Promise<void> {
+	const s = sourceOf(list)!;
+	await w.store.putText(list, month, new Uint8Array(gzipSync(textOf(ms))),
+	    { checked: now, modified: null, etag: null });
+	await w.store.putIndex(list, month,
+	    new TextEncoder().encode(indexOf(index, 100)));
+	await indexMonth(w.store, s, month);
+}
+
+const MARCH = [
+	mail("Ana Anders", "2017-03-05 09:00:00", "[nsd-users] zone transfers",
+	    "a@example.org", "It stops. See https://www.example.com/log?a=1&b=2."),
+	mail("Bo Bright", "2017-03-05 10:00:00", "Re: [nsd-users] zone transfers",
+	    "b@example.org", "> It stops.\nWhich <version>?", "a@example.org"),
+	mail(HOSTILE, "2017-03-06 10:00:00", HOSTILE, "c@example.org", HOSTILE),
+];
+
+const w = new World();
+await put(w, "nsd-users", "2017-03", MARCH);
+await put(w, "nsd-users", "2017-05", [mail("Cy Clone", "2017-05-01 10:00:00",
+    "zonefile", "d@example.org", "transfers")], []);
+await put(w, "bind-users", "2017-03", [mail("Di Dove", "2017-03-01 10:00:00",
+    "transfers", "e@example.org", "Not for reading here.")]);
+
+const env = (more: Partial<Env> = {}): Env => ({ DB: w.db,
+    ARCHIVE: w.bucket, READING_HOST: HOST, READING_OPEN: "yes", ...more });
+const go = (path: string, e = env(), init?: RequestInit) =>
+    handleRequest(new Request(`https://${HOST}${path}`, init), e, now);
+const text = async (path: string) => (await go(path)).text();
+
+test("shut until it is opened", async () => {
+	for (const shut of [undefined, "no", "true"]) {
+		const e = env({ READING_OPEN: shut });
+		for (const path of ["/", "/search?q=zone",
+		    "/pipermail/nsd-users/2017-March/000100.html"]) {
+			const r = await go(path, e);
+			assert.equal(r.status, 403);
+			assert.equal(await r.text(), "not open yet\n");
+		}
+	}
+	/* Unlisted, it can be read, and every page tells robots to keep out. */
+	for (const path of ["/", "/pipermail/nsd-users/2017-March/000100.html"]) {
+		const r = await go(path, env({ READING_OPEN: "unlisted" }));
+		assert.equal(r.status, 200);
+		assert.match(r.headers.get("x-robots-tag")!, /noindex/);
+		assert.equal(r.headers.get("cache-control"), "private, no-store");
+		assert.match(await r.text(), /<meta name="robots" content="noindex/);
+	}
+	const r = await go("/");
+	assert.equal(r.headers.get("x-robots-tag"), null);
+	assert.doesNotMatch(await r.text(), /noindex/);
+	/* Its pages are at its own name alone, and tīeke's at tīeke's. */
+	const other = (path: string, e = env()) => handleRequest(
+	    new Request(`https://tieke.example${path}`), e, now);
+	assert.equal((await other("/pipermail/nsd-users/")).status, 404);
+	assert.equal((await go("/mcp")).status, 404);
+	assert.equal((await go("/pipermail/nsd-users/",
+	    env({ READING_HOST: undefined }))).status, 404);
+});
+
+test("only the lists that may be read here", async () => {
+	const front = await text("/");
+	for (const s of SOURCES) {
+		const status = (await go(`/pipermail/${s.list}/`)).status;
+		assert.equal(status, s.reading ? 200 : 404, s.list);
+		assert.equal(front.includes(`/pipermail/${s.list}/`),
+		    s.reading === true);
+	}
+	assert.equal((await go("/pipermail/bind-users/2017-March/000100.html"))
+	    .status, 404);
+	/* Nor does a search find what is in the others, asked for or not. */
+	for (const list of ["", "&list=bind-users", "&list=nsd-users"]) {
+		const found = await text(`/search?q=transfers${list}`);
+		assert.match(found, /3 messages/);
+		assert.doesNotMatch(found, /Di Dove|Not for reading/);
+	}
+});
+
+test("a list, a month and a message", async () => {
+	const list = await text("/pipermail/nsd-users/");
+	assert.match(list, /4 messages/);
+	assert.match(list, /aria-label="March 2017: 3 messages" href="\/pipermail\/nsd-users\/2017-March\/thread\.html">3</);
+	assert.match(list, /Still being copied: 272 older months/);
+	const month = await text("/pipermail/nsd-users/2017-March/thread.html");
+	/* The answer is under what it answers, without its subject again. */
+	assert.match(month, /000100\.html">zone transfers<\/a> <span class="who">Ana Anders, 5 Mar<\/span><ul><li class="reply"[^>]*><a href="[^"]*000101\.html">Bo Bright, 5 Mar<\/a>/);
+	assert.match(month, /2017-May\/thread\.html">May 2017 →/);
+	for (const v of ["date", "subject", "author"])
+		assert.equal((await text(`/pipermail/nsd-users/2017-March/${v}.html`))
+		    .match(/<li><a href/g)?.length, 3);
+	const m = await text("/pipermail/nsd-users/2017-March/000101.html");
+	assert.match(m, /<h1>Re: zone transfers<\/h1>/);
+	assert.match(m, /<span class="q">&gt; It stops\.<\/span>\nWhich &lt;version&gt;\?/);
+	assert.match(m, /5 March 2017, 10:00 UTC/);
+	assert.match(m, /aria-current="page">Bo Bright, 5 Mar</);
+	assert.match(m, /000100\.html">← Earlier/);
+	assert.match(m, /000102\.html">Later/);
+	/* One whose page is not known can be read all the same. */
+	const may = await text("/pipermail/nsd-users/2017-May/thread.html");
+	assert.match(may, /2017-May\/n1\.html/);
+	assert.equal((await go("/pipermail/nsd-users/2017-May/n1.html")).status,
+	    200);
+});
+
+test("nothing in a message becomes markup", async () => {
+	for (const path of ["2017-March/thread.html", "2017-March/author.html",
+	    "2017-March/000102.html", "2017-March/000101.html"]) {
+		const page = await text(`/pipermail/nsd-users/${path}`);
+		assert.doesNotMatch(page, /<script|<b onload|undefined|\[object/);
+	}
+	for (const q of ["alert", HOSTILE, `${HOSTILE} zone`]) {
+		const page = await text(`/search?q=${encodeURIComponent(q)}`);
+		assert.doesNotMatch(page, /<script|<b onload|undefined/);
+	}
+	const csp = (await go("/")).headers.get("content-security-policy")!;
+	assert.match(csp, /default-src 'none'/);
+	assert.match(csp, /form-action 'self'/);
+	assert.doesNotMatch(csp, /script-src/);
+	assert.equal(bodyHtml("a javascript:alert(1) http://[ b"),
+	    "<pre>a javascript:alert(1) http://[ b</pre>");
+	assert.equal(bodyHtml("(https://a.example/x?b=1&c=\"y)."),
+	    "<pre>(<a href=\"https://a.example/x?b=1&amp;c=\" rel=\"nofollow " +
+	    "noopener noreferrer\">https://a.example/x?b=1&amp;c=</a>&quot;y)." +
+	    "</pre>");
+});
+
+test("addresses that lead elsewhere, or nowhere", async () => {
+	for (const [from, to] of [["/pipermail/", "/"],
+	    ["/pipermail/nsd-users", "/pipermail/nsd-users/"],
+	    ["/pipermail/nsd-users/2017-March/",
+	    "/pipermail/nsd-users/2017-March/thread.html"]]) {
+		const r = await go(from);
+		assert.equal(r.status, 301);
+		assert.equal(r.headers.get("location"), to);
+	}
+	for (const path of ["/x", "/pipermail/none/", "/pipermail/nsd-users/x",
+	    "/pipermail/nsd-users/2017-Marsh/thread.html",
+	    "/pipermail/nsd-users/2003-June/thread.html",
+	    "/pipermail/nsd-users/2017-March/000999.html",
+	    /* In March, not May. */
+	    "/pipermail/nsd-users/2017-May/000100.html",
+	    "/pipermail/nsd-users/2017-March.txt.gz"])
+		assert.equal((await go(path)).status, 404, path);
+	const a = await go("/pipermail/nsd-users/attachments/2017/x.html");
+	assert.equal(a.status, 404);
+	assert.ok((await a.text()).includes(
+	    `href="${NSD.base}attachments/2017/x.html"`));
+	assert.equal((await go("/", env(), { method: "POST" })).status, 405);
+	assert.equal(await (await go("/", env(), { method: "HEAD" })).text(), "");
+	assert.equal((await go("/search?q=-")).status, 400);
+	const no = { limit: async () => ({ success: false }) };
+	assert.equal((await go("/", env({ LIMITER: no }))).status, 429);
+	assert.equal((await go("/search?q=a", env({ SEARCH_LIMITER: no })))
+	    .status, 429);
+});
+
+const reply = (id: number, msgid: string | null, parent: string | null) =>
+    ({ id, msgid, parent }) as Reply;
+const shape = (ms: Reply[]) => threads(ms).map((x) => [x.m.id, x.depth]);
+
+test("threads, forged ones too", () => {
+	assert.deepEqual(shape([reply(1, "a", null), reply(2, "b", null),
+	    reply(3, "c", "a"), reply(4, "d", "c"), reply(5, "e", "a"),
+	    reply(6, null, "elsewhere")]),
+	    [[1, 0], [3, 1], [4, 2], [5, 1], [2, 0], [6, 0]]);
+	/* Itself, a loop, and two with one Message-ID: each comes once. */
+	assert.deepEqual(shape([reply(1, "a", "a"), reply(2, "b", "c"),
+	    reply(3, "c", "b"), reply(4, "a", null)]),
+	    [[1, 0], [4, 0], [2, 0], [3, 1]]);
+	const long = Array.from({ length: 20000 }, (_, i) =>
+	    reply(i, `m${i}`, i === 0 ? null : `m${i - 1}`));
+	assert.equal(threads(long).at(-1)?.depth, 19999);
+});
+
+test("the list's own tag is left out of subjects", () => {
+	const u = (subject: string) => untagged({ list: "nsd-users", subject });
+	assert.equal(u("[nsd-users] a"), "a");
+	assert.equal(u("Re: [NSD-users] a"), "Re: a");
+	assert.equal(u("[other] a"), "[other] a");
+	assert.equal(u("a [nsd-users] b"), "a [nsd-users] b");
+	assert.equal(u("[nsd-users] "), "(no subject)");
+	assert.equal(u(""), "(no subject)");
+});

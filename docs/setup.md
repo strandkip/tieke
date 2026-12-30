@@ -66,6 +66,20 @@ it also says why. The whole archive takes about eight and a half hours.
 At https://claude.ai/customize/connectors, **Add custom connector**,
 named `tieke`, URL `https://tieke.mcp.strandkip.nl/mcp`, no OAuth.
 
+## The pages for reading
+
+Decision 0009. They are on a host name of their own, `READING_HOST` in
+`wrangler.jsonc`. In the `tieke` Worker, **Settings**, **Domains &
+Routes**, **Add**, **Custom domain**: that name.
+
+`READING_OPEN`, beside it, says who may read them. A change takes effect
+when it is merged:
+
+- `no`: nobody. Every page answers "not open yet".
+- `unlisted`: anyone who knows the address. Robots are told to keep out.
+- `yes`: everybody, search engines included. Only once the lists' owners
+  have agreed.
+
 ## Stopping the crawler
 
 In the `tieke` Worker, **Settings**, **Trigger events**, delete the cron
