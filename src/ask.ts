@@ -212,5 +212,5 @@ export async function ask(ai: Ai, store: Store, question: string,
 	const text = cited(await run(ai, CHECK,
 	    [...used, asks, `The answer:\n${first}`].join(between), 1800),
 	    read.length);
-	return { text: text.slice(0, 6000), read };
+	return { text, read };
 }
