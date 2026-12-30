@@ -21,6 +21,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { filedUnder } from "../src/archive.ts";
 import { indexMonth, monthsOf } from "../src/crawl.ts";
 import { matchFor, terms } from "../src/query.ts";
 import { SOURCES } from "../src/sources.ts";
@@ -288,6 +289,9 @@ test("the lists are told apart, and their archives are ones we can read",
 		    new RegExp("^https://[a-z.-]+/pipermail/" +
 		    `${s.list === "getdns-users" ? "users" : s.list}/$`));
 		assert.ok(monthsOf(s, now).length > 50);
+		for (const m of [s.first, s.last ?? s.first])
+			assert.equal(filedUnder(s, m), m);
+		assert.ok(!s.quarterly || s.kind === undefined);
 		assert.equal(monthsOf(s, now).at(-1), s.last ??
 		    (s.quarterly ? "2026-10" : "2026-12"));
 	}

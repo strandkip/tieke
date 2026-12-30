@@ -30,7 +30,10 @@ export interface Source {
 	base: string;
 	/* Mailman 3's archive; without this, Mailman 2's pipermail. */
 	kind?: "hyperkitty";
-	/* Filed by the quarter; each goes by its first month here. */
+	/*
+	 * Filed by the quarter, as pipermail can. Each goes by its first
+	 * month here, so `first` and `last` must be such months.
+	 */
 	quarterly?: true;
 	/* Its first month, YYYY-MM. */
 	first: string;
