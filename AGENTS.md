@@ -35,6 +35,9 @@ more than its speed.
   Strandkip's MCP servers match korimako's and whēkau's: keep them in
   step. The artwork in `public/` is all rights reserved
   (`LICENCE.artwork`), copied unchanged from strandkip/private.
+- `src/reading.ts`: the pages for people to read the archives in, on
+  `READING_HOST`; `reading()` in `src/app.ts` decides who may
+  (decision 0009).
 - `src/client.ts`: whom a request is counted against; the same file as
   korimako's and whēkau's.
 - `test/world.ts`: D1 on `node:sqlite`, R2 in a map, and a made-up
@@ -58,6 +61,9 @@ more than its speed.
   page: some months hold a message twice (April 2020 does), and the index
   can be newer than the text. `addPages` matches them by author and
   subject; do not go back to counting.
+- Mark a list `reading` only once Joe says that its owner has agreed, or
+  while `READING_OPEN` is `no`. Never set that to `yes` without Joe's word.
+  Everything of a message goes into a page through `esc()`.
 - In SQL that joins, use `CROSS JOIN` to fix the order. SQLite chose to
   read the whole list for each message of a thread, and to repeat the
   full-text search for each message; D1 charges for rows read. A test

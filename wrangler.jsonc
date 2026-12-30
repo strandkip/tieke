@@ -47,6 +47,12 @@
 			"simple": { "limit": 30, "period": 60 }
 		}
 	],
+	// The pages for people to read the archives in (src/reading.ts), on
+	// their own host name. READING_OPEN is "yes" once anybody may.
+	"vars": {
+		"READING_HOST": "antiquery.org",
+		"READING_OPEN": "no"
+	},
 	// The largest month takes well under a second to index.
 	"limits": { "cpu_ms": 30000 }
 }

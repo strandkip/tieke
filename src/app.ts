@@ -23,6 +23,7 @@
 
 import { clientKey } from "./client.ts";
 import { crawlerHtml, crawlerText } from "./crawlerpage.ts";
+import { readingPage } from "./reading.ts";
 import { BATCH_MAX, MAX_BODY, SEARCHES_PER_MINUTE } from "./limits.ts";
 import { handleRpc, VERSION } from "./mcp.ts";
 import { aboutHtml, aboutText, wantsHtml } from "./page.ts";
@@ -41,6 +42,10 @@ export interface Env {
 	/* Workers rate limiting bindings; absent in tests. */
 	LIMITER?: RateLimit;
 	SEARCH_LIMITER?: RateLimit;
+	/* The host name of the pages for reading; none if it is not set. */
+	READING_HOST?: string;
+	/* "yes" once they are for everybody. */
+	READING_OPEN?: string;
 }
 
 function json(body: unknown, status = 200, extra: HeadersInit = {}):
@@ -61,9 +66,52 @@ const CSP = "default-src 'none'; style-src 'unsafe-inline'; " +
     "img-src 'self'; font-src 'self'; " +
     "base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
+/* The pages for people to read the archives in: src/reading.ts. */
+async function reading(req: Request, url: URL, env: Env, now: number):
+    Promise<Response> {
+	const open = env.READING_OPEN === "yes";
+	const headers: Record<string, string> = {
+		"content-type": "text/html; charset=utf-8",
+		"content-security-policy": CSP.replace("form-action 'none'",
+		    "form-action 'self'"),
+		"referrer-policy": "no-referrer",
+		"cache-control": open ? "public, max-age=300" : "private, no-store",
+	};
+	if (!open)
+		headers["x-robots-tag"] = "noindex, nofollow";
+	const plain = (status: number, text: string, more = {}) =>
+	    new Response(text, { status, headers: { ...headers,
+	    "content-type": "text/plain; charset=utf-8", ...more } });
+	if (req.method !== "GET" && req.method !== "HEAD")
+		return plain(405, "method not allowed\n",
+		    { allow: "GET, HEAD" });
+	/*
+	 * Cloudflare Access guards the name until then, and adds this. It
+	 * proves nothing by itself: it is here so that the pages stay shut
+	 * if the name is ever set up without Access.
+	 */
+	if (!open && !req.headers.has("cf-access-jwt-assertion"))
+		return plain(403, "not open yet\n");
+	const key = clientKey(req.headers.get("cf-connecting-ip"));
+	const limiter = url.pathname === "/search" ? env.SEARCH_LIMITER :
+	    env.LIMITER;
+	if (limiter && !(await limiter.limit({ key })).success)
+		return plain(429, "too many requests; try again in a minute\n",
+		    { "retry-after": "60" });
+	const page = await readingPage(url, new Store(env.DB, env.ARCHIVE), now,
+	    open);
+	if (page.to !== undefined)
+		return new Response(null, { status: 301, headers: { ...headers,
+		    location: page.to } });
+	return new Response(req.method === "HEAD" ? null : page.html,
+	    { status: page.status, headers });
+}
+
 export async function handleRequest(req: Request, env: Env,
     now: number): Promise<Response> {
 	const url = new URL(req.url);
+	if (env.READING_HOST && url.host === env.READING_HOST)
+		return await reading(req, url, env, now);
 	const pages = url.pathname === "/" ? [aboutHtml, aboutText] :
 	    url.pathname === "/crawler" ? [crawlerHtml, crawlerText] : null;
 	if (pages !== null) {

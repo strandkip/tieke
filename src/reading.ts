@@ -1,0 +1,552 @@
+/*
+ * Copyright (c) 2026 Joe Abley
+ *
+ * Permission to use, copy, modify, and distribute this software for any
+ * purpose with or without fee is hereby granted, provided that the above
+ * copyright notice and this permission notice appear in all copies.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+ * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+ * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+ * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+ * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+ *
+ * Where any part of this software is not protected by copyright, the
+ * author claims no rights in it, and anyone may use, copy, modify and
+ * distribute it for any purpose without restriction. The disclaimer
+ * above applies to it too.
+ */
+
+/*
+ * The archives for people to read: a list, its months, a month's threads,
+ * a message, and a search. Paths are pipermail's own, so that a server
+ * which gives up its archive can redirect here and its links go on
+ * working (docs/decisions/0009). There is no JavaScript.
+ *
+ * Everything in a message is hostile: nothing of one reaches a page but
+ * through esc().
+ */
+
+import { dirOf } from "./archive.ts";
+import { monthsOf } from "./crawl.ts";
+import { MATCHES, MAX_DEPTH, MAX_QUERY } from "./limits.ts";
+import { CONTACT, esc, FONTS, ISSUES } from "./page.ts";
+import { matchFor } from "./query.ts";
+import { type Source, SOURCES } from "./sources.ts";
+import type { Brief, MonthRow, Reply, Row, Store } from "./store.ts";
+import { InputError } from "./text.ts";
+
+export interface Page {
+	status: number;
+	html: string;
+	/* Where it is instead. */
+	to?: string;
+}
+
+const READING = SOURCES.filter((s) => s.reading);
+
+const MONTHS = ["January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"];
+
+const fmt = (n: number) => n.toLocaleString("en-GB");
+const plural = (n: number, one: string) =>
+    `${fmt(n)} ${one}${n === 1 ? "" : "s"}`;
+const day = (sent: number) => {
+	const d = new Date(sent * 1000);
+	return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()].slice(0, 3)}`;
+};
+const full = (sent: number) => {
+	const d = new Date(sent * 1000);
+	return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ` +
+	    `${d.getUTCFullYear()}, ${d.toISOString().slice(11, 16)} UTC`;
+};
+const nameOf = (s: Source, month: string) => s.quarterly ?
+    `${MONTHS[Number(month.slice(5)) - 1]} to ` +
+    `${MONTHS[Number(month.slice(5)) + 1]} ${month.slice(0, 4)}` :
+    `${MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
+
+const home = (s: Source) => `/pipermail/${s.list}/`;
+const monthPath = (s: Source, month: string) =>
+    `${home(s)}${dirOf(s, month)}/thread.html`;
+/* A message whose page is not known goes by its place in the month. */
+const pathOf = (s: Source, m: Brief) => `${home(s)}${dirOf(s, m.month)}/` +
+    `${m.page ?? `n${m.seq}`}.html`;
+/* A subject without the list's own tag, which every message here has. */
+export function untagged(m: { list: string; subject: string }): string {
+	const tag = /^((?:\s*(?:re|fwd?|aw|sv)\s*:)*)\s*\[([^\]]{1,60})\]\s*/i
+	    .exec(m.subject);
+	const s = tag === null || tag[2].toLowerCase() !== m.list ? m.subject :
+	    `${tag[1]} ${m.subject.slice(tag[0].length)}`;
+	return s.trim() === "" ? "(no subject)" : s.trim();
+}
+const subjectOf = (m: Brief) => esc(untagged(m));
+
+const STYLE = `<style>
+${FONTS}
+:root { --navy: #2B4459; --coral: #FF7A5C; --bg: #FFFFFF; --text: #22323F;
+  --muted: #55748A; --heading: var(--navy); --card: #EEF3F6;
+  --accent: #B93E22; --heat: #E8593C; --quote: #4F6E84;
+  color-scheme: light dark; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #17242F; --text: #DCE5EB; --muted: #93A9B9;
+    --heading: #EEF3F6; --card: #213342; --accent: #FF8E74;
+    --heat: #FF7A5C; --quote: #93A9B9; } }
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body { margin: 0 auto; max-width: 54rem; padding: 1.25rem 1rem 3rem;
+  color: var(--text);
+  font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif; }
+a { color: var(--accent); text-underline-offset: 2px; }
+h1, h2 { font-family: Poppins, system-ui, sans-serif; font-weight: 600;
+  color: var(--heading); line-height: 1.25; overflow-wrap: anywhere; }
+h1 { font-size: 1.9rem; font-weight: 700; margin: 1.75rem 0 .4rem; }
+h2 { font-size: 1.15rem; margin: 2rem 0 .6rem; }
+p { margin: 0 0 1rem; }
+.top { display: flex; flex-wrap: wrap; gap: .6rem 1.25rem;
+  align-items: center; justify-content: space-between;
+  border-bottom: 3px solid var(--coral); padding-bottom: .9rem; }
+.brand { font: 700 1.1rem Poppins, system-ui, sans-serif;
+  color: var(--heading); text-decoration: none; }
+form { display: flex; gap: .4rem; flex: 0 1 24rem; }
+input, select, button { font: inherit; font-size: 1rem; color: var(--text);
+  background: var(--card); border: 1px solid var(--muted);
+  border-radius: 8px; padding: .4rem .7rem; min-width: 0; }
+input { flex: 1; }
+button { background: var(--navy); color: #fff; border-color: var(--navy); }
+.wide { flex-wrap: wrap; margin: 1rem 0 1.5rem; }
+.lead, .small, .who { color: var(--muted); }
+.small { font-size: .92rem; }
+.lists { display: grid; gap: 1rem; margin: 1.5rem 0; padding: 0;
+  list-style: none;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); }
+.lists a { display: block; height: 100%; background: var(--card);
+  border-radius: 12px; border-top: 4px solid var(--coral);
+  padding: 1rem 1.2rem; text-decoration: none; color: var(--text); }
+.lists b { font: 600 1.1rem Poppins, system-ui, sans-serif;
+  color: var(--heading); }
+.lists svg { display: block; width: 100%; height: 46px; margin: .8rem 0 .3rem;
+  fill: var(--heat); }
+.years { border-collapse: separate; border-spacing: 3px; width: 100%;
+  table-layout: fixed; font-size: .85rem; }
+.years th { font-weight: 400; color: var(--muted); }
+.years th[scope=row] { width: 3.2rem; text-align: left; }
+.years th:first-child { width: 3.2rem; }
+.years td { padding: 0; height: 1.9rem; border-radius: 4px;
+  background: var(--card); }
+.years td a { display: flex; align-items: center; justify-content: center;
+  height: 100%; border-radius: 4px; text-decoration: none;
+  color: var(--text);
+  background: color-mix(in srgb, var(--heat) var(--h), var(--card)); }
+.years td a:hover, .years td a:focus { outline: 2px solid var(--heading); }
+.years .none { background: none; }
+.threads, .threads ul { list-style: none; margin: 0; padding: 0; }
+.threads > li { padding: .55rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent); }
+.threads li { overflow-wrap: anywhere; }
+.reply { font-size: .95rem; }
+.now { font-weight: 600; }
+.who { font-size: .92rem; }
+pre { font: .92rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas,
+    monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+  background: none; margin: 1.5rem 0; }
+.q { color: var(--quote); }
+mark { background: color-mix(in srgb, var(--coral) 35%, transparent);
+  color: inherit; border-radius: 3px; }
+.turn { display: flex; justify-content: space-between; gap: 1rem;
+  margin: 1.5rem 0; }
+.found { list-style: none; padding: 0; }
+.found li { margin: 0 0 1.3rem; overflow-wrap: anywhere; }
+footer { margin-top: 3rem; padding-top: 1rem; font-size: .9rem;
+  color: var(--muted); border-top: 1px solid
+  color-mix(in srgb, var(--muted) 35%, transparent); }
+@media (max-width: 34rem) { .years { font-size: .7rem; border-spacing: 2px; }
+  .years th[scope=row], .years th:first-child { width: 2.3rem; }
+  h1 { font-size: 1.5rem; } form { flex: 1 1 100%; } }
+</style>`;
+
+const input = (q = "") => `<input type="search" name="q" ` +
+    `value="${esc(q)}" maxlength="${MAX_QUERY}" aria-label="Words to find" ` +
+    `placeholder="Search">`;
+
+function shell(open: boolean, title: string, main: string, s?: Source,
+    top = true): string {
+	const form = !top ? "" : `<form action="/search">${input()}` +
+	    `${s ? `<input type="hidden" name="list" value="${s.list}">` : ""}` +
+	    "<button>Find</button></form>";
+	return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+${open ? "" : `<meta name="robots" content="noindex, nofollow">\n`}` +
+	    `<title>${esc(title)}</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+${STYLE}
+</head>
+<body>
+<div class="top"><a class="brand" href="/">Antiquery</a>${form}</div>
+<main>
+${main}
+</main>
+<footer>
+<p>${s ? `A copy of <a href="${esc(s.base)}">the list's own archive</a>. ` :
+	    ""}The messages belong to the people who wrote them. To report a
+problem, or to have a message taken out, open an <a href="${ISSUES}">issue</a>
+or write to <a href="mailto:${CONTACT}">${CONTACT}</a>.</p>
+</footer>
+</body>
+</html>
+`;
+}
+
+/* Messages a year, as bars. */
+function bars(rows: MonthRow[], s: Source, now: number): string {
+	const years = new Map<string, number>();
+	for (const m of monthsOf(s, now))
+		years.set(m.slice(0, 4), 0);
+	for (const r of rows)
+		years.set(r.month.slice(0, 4),
+		    (years.get(r.month.slice(0, 4)) ?? 0) + r.messages);
+	const max = Math.max(1, ...years.values());
+	const keys = [...years.keys()].sort();
+	return `<svg viewBox="0 0 ${keys.length * 10} 40" ` +
+	    `preserveAspectRatio="none" role="img" aria-label="Messages a ` +
+	    `year, ${keys[0]} to ${keys.at(-1)}">${keys.map((y, i) => {
+		const h = Math.round(years.get(y)! / max * 400) / 10;
+		return `<rect x="${i * 10 + 1}" y="${40 - h}" width="8" ` +
+		    `height="${h}"/>`;
+	}).join("")}</svg><span class="small">${keys[0]} to ` +
+	    `${keys.at(-1)}</span>`;
+}
+
+const total = (rows: MonthRow[]) => rows.reduce((n, r) => n + r.messages, 0);
+
+async function front(store: Store, now: number): Promise<string> {
+	const all = await Promise.all(READING.map(async (s) =>
+	    ({ s, rows: await store.months(s.list) })));
+	return `<h1>Mailing lists</h1>
+<p class="lead">What the people who write and run DNS software have told each
+other.</p>
+<ul class="lists">
+${all.map(({ s, rows }) => `<li><a href="${home(s)}"><b>${esc(s.list)}</b>` +
+	    `<br>${esc(s.about)}${bars(rows, s, now)}<span class="small">, ` +
+	    `${plural(total(rows), "message")}</span></a></li>`).join("\n")}
+</ul>`;
+}
+
+/* A list: a row for each year, a square for each month. */
+async function listPage(store: Store, s: Source, now: number):
+    Promise<string> {
+	const rows = await store.months(s.list);
+	const by = new Map(rows.map((r) => [r.month, r]));
+	const all = monthsOf(s, now);
+	const max = Math.max(1, ...rows.map((r) => r.messages));
+	const years = [...new Set(all.map((m) => m.slice(0, 4)))].reverse();
+	const step = s.quarterly ? 3 : 1;
+	const cell = (y: string, i: number) => {
+		const month = `${y}-${String(i * step + 1).padStart(2, "0")}`;
+		const n = by.get(month)?.messages ?? 0;
+		if (!all.includes(month))
+			return "<td class=\"none\"></td>";
+		if (n === 0)
+			return "<td></td>";
+		/* By the square root, or one busy month hides all the rest. */
+		const heat = Math.round(12 + 58 * Math.sqrt(n / max));
+		const says = `${nameOf(s, month)}: ${plural(n, "message")}`;
+		return `<td><a style="--h:${heat}%" title="${says}" ` +
+		    `aria-label="${says}" href="${monthPath(s, month)}">${n}` +
+		    "</a></td>";
+	};
+	const cols = Array.from({ length: 12 / step }, (_, i) => i);
+	const waiting = all.filter((m) => !by.has(m)).length;
+	return `<h1>${esc(s.list)}</h1>
+<p class="lead">${esc(s.about[0].toUpperCase() + s.about.slice(1))}. ` +
+	    `${plural(total(rows), "message")}.</p>
+${waiting > 2 ? `<p class="small">Still being copied: ${waiting} older ` +
+	    `${s.quarterly ? "quarters" : "months"} to come.</p>` : ""}
+<table class="years">
+<thead><tr><th></th>${cols.map((i) => `<th scope="col">` +
+	    `${MONTHS[i * step].slice(0, 3)}</th>`).join("")}</tr></thead>
+<tbody>
+${years.map((y) => `<tr><th scope="row">${y}</th>` +
+	    `${cols.map((i) => cell(y, i)).join("")}</tr>`).join("\n")}
+</tbody>
+</table>`;
+}
+
+/*
+ * Messages as threads: each with how deep it is, answers after what they
+ * answer. Anyone can forge what a message answers, so loops are cut, and
+ * nothing here calls itself, however long a chain is made.
+ */
+export function threads<T extends Reply>(ms: T[]): { m: T; depth: number }[] {
+	const ids = new Map<string, T>();
+	for (const m of ms)
+		if (m.msgid !== null && !ids.has(m.msgid))
+			ids.set(m.msgid, m);
+	const under = new Map<number, T[]>();
+	const roots: T[] = [];
+	for (const m of ms) {
+		const p = m.parent === null ? undefined : ids.get(m.parent);
+		if (p === undefined || p === m)
+			roots.push(m);
+		else if (under.has(p.id))
+			under.get(p.id)!.push(m);
+		else
+			under.set(p.id, [m]);
+	}
+	const out: { m: T; depth: number }[] = [];
+	const seen = new Set<number>();
+	const walk = (root: T) => {
+		const todo = [{ m: root, depth: 0 }];
+		for (let x = todo.pop(); x !== undefined; x = todo.pop()) {
+			if (seen.has(x.m.id))
+				continue;
+			seen.add(x.m.id);
+			out.push(x);
+			for (const c of [...under.get(x.m.id) ?? []].reverse())
+				todo.push({ m: c, depth: x.depth + 1 });
+		}
+	};
+	roots.forEach(walk);
+	/* What is left is in loops: each begins where it is come upon. */
+	for (const m of ms)
+		if (!seen.has(m.id))
+			walk(m);
+	return out;
+}
+
+const bare = (s: string) => s.replace(/^(?:\s*(?:re|fwd?|aw|sv)\s*:)+/i, "")
+    .replace(/\s+/g, " ").trim().toLowerCase();
+
+function outline(s: Source, ms: Reply[], here?: number): string {
+	const tree = threads(ms);
+	let out = "";
+	let above = "";
+	for (const { m, depth } of tree) {
+		const same = depth > 0 && bare(untagged(m)) === above;
+		if (depth === 0)
+			out += `${out === "" ? "" : "</ul></li>\n"}<li>`;
+		else
+			out += `<li class="reply" style="padding-left:` +
+			    `${Math.min(depth, 8) * 1.1}rem">`;
+		const now = m.id === here;
+		const who = `${esc(m.author)}, ${day(m.sent)}`;
+		const link = (text: string) => now ?
+		    `<span class="now" aria-current="page">${text}</span>` :
+		    `<a href="${pathOf(s, m)}">${text}</a>`;
+		/* An answer's subject is said only if it is a new one. */
+		out += same ? link(who) :
+		    `${link(subjectOf(m))} <span class="who">${who}</span>`;
+		out += depth === 0 ? "<ul>" : "</li>";
+		above = bare(untagged(m));
+	}
+	return tree.length === 0 ? "" :
+	    `<ul class="threads">\n${out}</ul></li>\n</ul>`;
+}
+
+async function monthPage(store: Store, s: Source, month: string,
+    view: string, now: number): Promise<string> {
+	const ms = await store.replies(s.list, month);
+	const all = monthsOf(s, now);
+	const held = (await store.months(s.list)).filter((r) => r.messages > 0)
+	    .map((r) => r.month).filter((m) => all.includes(m)).sort();
+	const before = held.filter((m) => m < month).at(-1);
+	const after = held.find((m) => m > month);
+	const link = (m: string | undefined, way: string) => m === undefined ?
+	    "<span></span>" : `<a href="${home(s)}${dirOf(s, m)}/${view}.html">` +
+	    `${way === "prev" ? "← " : ""}${nameOf(s, m)}` +
+	    `${way === "next" ? " →" : ""}</a>`;
+	const turn = `<nav class="turn">${link(before, "prev")}` +
+	    `${link(after, "next")}</nav>`;
+	/* Array sorting keeps the order by date of those that are equal. */
+	const key = view === "author" ? (m: Reply) => m.author.toLowerCase() :
+	    (m: Reply) => bare(untagged(m));
+	const list = view === "thread" ? outline(s, ms) :
+	    `<ul class="threads">\n${(view === "date" ? ms : [...ms].sort(
+	    (x, y) => key(x).localeCompare(key(y), "en"))).map((m) =>
+	    `<li><a href="${pathOf(s, m)}">${subjectOf(m)}</a> ` +
+	    `<span class="who">${esc(m.author)}, ${day(m.sent)}</span></li>`)
+	    .join("\n")}\n</ul>`;
+	const by = ["thread", "date", "subject", "author"].map((v) =>
+	    v === view ? `<b>${v}</b>` : `<a href="${v}.html">${v}</a>`);
+	return `<h1>${nameOf(s, month)}</h1>
+<p class="lead"><a href="${home(s)}">${esc(s.list)}</a>, ` +
+	    `${plural(ms.length, "message")}, by ${by.join(", ")}</p>
+${list}
+${turn}`;
+}
+
+/* Text with its web addresses made links. */
+function linked(text: string): string {
+	let out = "";
+	let at = 0;
+	for (const m of text.matchAll(/https?:\/\/[^\s<>"]+/g)) {
+		/* A full stop or a bracket after it is the sentence's. */
+		const url = m[0].replace(/[).,;:!?'\]]+$/, "");
+		out += esc(text.slice(at, m.index));
+		if (URL.canParse(url))
+			out += `<a href="${esc(url)}" rel="nofollow noopener ` +
+			    `noreferrer">${esc(url)}</a>`;
+		else
+			out += esc(url);
+		at = m.index + url.length;
+	}
+	return out + esc(text.slice(at));
+}
+
+/* A message's text, with what it quotes shown as such. */
+export function bodyHtml(body: string): string {
+	const out: string[] = [];
+	let run: string[] = [];
+	let quoted = false;
+	const flush = () => {
+		if (run.length > 0)
+			out.push(quoted ? `<span class="q">` +
+			    `${linked(run.join("\n"))}</span>` :
+			    linked(run.join("\n")));
+		run = [];
+	};
+	for (const line of body.replace(/\s+$/, "").split("\n")) {
+		const q = /^\s{0,3}>/.test(line);
+		if (q !== quoted)
+			flush();
+		quoted = q;
+		run.push(line);
+	}
+	flush();
+	return `<pre>${out.join("\n")}</pre>`;
+}
+
+async function messagePage(store: Store, s: Source, m: Row):
+    Promise<string> {
+	const thread = await store.thread(s.list, m.id, 0);
+	const ms = await store.month(s.list, m.month);
+	const i = ms.findIndex((x) => x.id === m.id);
+	const link = (x: Brief | undefined, text: string) => x === undefined ?
+	    "<span></span>" : `<a href="${pathOf(s, x)}">${text}</a>`;
+	return `<h1>${subjectOf(m)}</h1>
+<p class="lead"><b>${esc(m.author)}</b>` +
+	    `${m.address === "" || m.address === m.author ? "" :
+	    ` (${esc(m.address)})`}<br>${full(m.sent)}, on ` +
+	    `<a href="${home(s)}">${esc(s.list)}</a></p>
+${bodyHtml(m.body)}
+${thread.length > 1 ? `<h2>The thread</h2>\n${outline(s, thread, m.id)}` : ""}
+<nav class="turn">${link(ms[i - 1], "← Earlier message")}` +
+	    `<a href="${monthPath(s, m.month)}">${nameOf(s, m.month)}</a>` +
+	    `${link(ms[i + 1], "Later message →")}</nav>`;
+}
+
+/* An extract, with the words found between ** and **. */
+const extract = (x: string) => esc(x.replace(/\s+/g, " ").trim())
+    .replace(/\*\*(.+?)\*\*/g, "<mark>$1</mark>");
+
+async function searchPage(store: Store, p: URLSearchParams):
+    Promise<{ status: number; main: string }> {
+	const q = (p.get("q") ?? "").trim().slice(0, MAX_QUERY);
+	const s = READING.find((x) => x.list === p.get("list"));
+	const sort = p.get("sort") === "newest" ? "newest" :
+	    p.get("sort") === "oldest" ? "oldest" : "relevance";
+	const n = Number(p.get("from") ?? "0");
+	const offset = Number.isInteger(n) && n > 0 ? Math.min(n, MAX_DEPTH) : 0;
+	const option = (v: string, text: string, on: boolean) =>
+	    `<option value="${v}"${on ? " selected" : ""}>${text}</option>`;
+	const form = `<h1>Search</h1>
+<form class="wide" action="/search">${input(q)}
+<select name="list" aria-label="List">${option("", "all lists", !s)}` +
+	    `${READING.map((x) => option(x.list, x.list, x === s)).join("")}` +
+	    `</select>
+<select name="sort" aria-label="Order">` +
+	    `${option("relevance", "best first", sort === "relevance")}` +
+	    `${option("newest", "newest first", sort === "newest")}` +
+	    `${option("oldest", "oldest first", sort === "oldest")}</select>
+<button>Find</button></form>
+`;
+	if (q === "")
+		return { status: 200, main: form };
+	let match: string;
+	try {
+		match = matchFor(q, undefined, "all");
+	} catch (e) {
+		if (!(e instanceof InputError))
+			throw e;
+		return { status: 400, main: `${form}<p>Give at least one word to ` +
+		    "find, and not too many.</p>" };
+	}
+	const { total, found } = await store.find({ match, list: s?.list,
+	    lists: READING.map((x) => x.list), sort, limit: MATCHES, offset });
+	if (found.length === 0)
+		return { status: 200, main: `${form}<p>Nothing found. Every word ` +
+		    "must be in the message, so fewer may find more.</p>" };
+	const next = offset + found.length;
+	const more = new URLSearchParams({ q, sort, from: String(next) });
+	if (s)
+		more.set("list", s.list);
+	return { status: 200, main: `${form}<p class="small">` +
+	    `${plural(total, "message")}${found.length === total ? "" :
+	    `, ${fmt(offset + 1)} to ${fmt(next)}`}</p>
+<ul class="found">
+${found.map((m) => {
+		const l = READING.find((x) => x.list === m.list)!;
+		return `<li><a href="${pathOf(l, m)}">${subjectOf(m)}</a><br>` +
+		    `<span class="who">${esc(m.author)}, ${full(m.sent)}, ` +
+		    `${l.list}</span><br>${extract(m.extract)}</li>`;
+	}).join("\n")}
+</ul>
+${next < total && next <= MAX_DEPTH ? `<p><a href="/search?` +
+	    `${esc(more.toString())}">More →</a></p>` : ""}` };
+}
+
+export async function readingPage(url: URL, store: Store, now: number,
+    open: boolean): Promise<Page> {
+	const page = (title: string, main: string, s?: Source, status = 200,
+	    top = true): Page => ({ status, html: shell(open, title, main, s,
+	    top) });
+	const missing = (s?: Source, why = "There is no such page.") =>
+	    page("Not found", `<h1>Not found</h1>\n<p>${why}</p>`, s, 404);
+	const path = url.pathname;
+	if (path === "/" )
+		return page("Antiquery", await front(store, now));
+	if (path === "/pipermail" || path === "/pipermail/")
+		return { status: 301, html: "", to: "/" };
+	if (path === "/search") {
+		const r = await searchPage(store, url.searchParams);
+		return page("Search", r.main, undefined, r.status, false);
+	}
+	const at = /^\/pipermail\/([a-z0-9-]{1,40})(?:\/(.*))?$/.exec(path);
+	const s = at === null ? undefined :
+	    READING.find((x) => x.list === at[1]);
+	if (at === null || s === undefined)
+		return missing();
+	const rest = at[2];
+	if (rest === undefined || rest === "index.html")
+		return { status: 301, html: "", to: home(s) };
+	if (rest === "")
+		return page(s.list, await listPage(store, s, now), s);
+	if (rest.startsWith("attachments/"))
+		return missing(s, "Attachments are not held here. The list's own " +
+		    `archive may still have <a href="${esc(s.base + rest)}">this ` +
+		    "one</a>.");
+	const f = /^([0-9]{4}[A-Za-z0-9-]{1,10})\/(?:(thread|date|subject|author|index)\.html|(n?)([0-9]{1,10})\.html)?$/
+	    .exec(rest);
+	const month = f === null ? undefined :
+	    monthsOf(s, now).find((m) => dirOf(s, m) === f[1]);
+	if (f === null || month === undefined)
+		return missing(s);
+	if (f[4] === undefined) {
+		if (f[2] === undefined || f[2] === "index")
+			return { status: 301, html: "", to: monthPath(s, month) };
+		return page(`${s.list}, ${nameOf(s, month)}`,
+		    await monthPage(store, s, month, f[2], now), s);
+	}
+	const m = f[3] === "n" ? await store.bySeq(s.list, month, Number(f[4])) :
+	    await store.byPage(s.list, f[4]);
+	if (m === null || m.month !== month)
+		return missing(s, "That message is not held here.");
+	return page(`${untagged(m)} (${s.list})`, await messagePage(store, s, m), s);
+}

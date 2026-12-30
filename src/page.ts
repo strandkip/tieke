@@ -36,7 +36,7 @@ import { SOURCES } from "./sources.ts";
 const SOURCE = "https://github.com/strandkip/tieke";
 export const ISSUES = `${SOURCE}/issues`;
 /* Where Joe asked for problems and suggestions to go (29 November 2026). */
-const CONTACT = "jabley@strandkip.nl";
+export const CONTACT = "jabley@strandkip.nl";
 
 const TOOLS: [string, string][] = [
 	["dns_mail_search", "messages found by words or phrases in their " +
@@ -107,11 +107,13 @@ ${SOURCE}
 `;
 }
 
-const STYLE = `<style>
-@font-face { font-family: Poppins; font-weight: 700; font-display: swap;
+export const FONTS = `@font-face { font-family: Poppins; font-weight: 700; font-display: swap;
   src: url(/poppins-bold.woff2) format("woff2"); }
 @font-face { font-family: Poppins; font-weight: 600; font-display: swap;
-  src: url(/poppins-semibold.woff2) format("woff2"); }
+  src: url(/poppins-semibold.woff2) format("woff2"); }`;
+
+const STYLE = `<style>
+${FONTS}
 :root {
   --navy: #2B4459; --slate: #3F6079; --coral: #FF7A5C;
   --coral-dark: #E8593C; --gull: #EEF3F6;

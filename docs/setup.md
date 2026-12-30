@@ -66,6 +66,24 @@ it also says why. The whole archive takes about eight and a half hours.
 At https://claude.ai/customize/connectors, **Add custom connector**,
 named `tieke`, URL `https://tieke.mcp.strandkip.nl/mcp`, no OAuth.
 
+## The pages for reading
+
+Decision 0009. They are on a host name of their own, `READING_HOST` in
+`wrangler.jsonc`, and shut until the lists' owners agree. Do these in
+order, so that the name is never there without its guard:
+
+1. In the dashboard, **Zero Trust**, **Access controls**, **Applications**,
+   **Create new application**, **Self-hosted and private**, **Add public
+   hostname**: the name in `READING_HOST`. Give it a policy that allows the
+   e-mail addresses of those who may look, and **Create**.
+2. In the `tieke` Worker, **Settings**, **Domains & Routes**, **Add**,
+   **Custom domain**: the same name.
+3. Open it in a private window. It should ask who you are, and not show a
+   page.
+
+To open them to everybody, set `READING_OPEN` to `yes` in `wrangler.jsonc`,
+merge that, and then delete the Access application.
+
 ## Stopping the crawler
 
 In the `tieke` Worker, **Settings**, **Trigger events**, delete the cron

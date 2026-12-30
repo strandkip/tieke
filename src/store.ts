@@ -53,6 +53,7 @@ export interface Row {
 }
 
 export type Brief = Omit<Row, "body" | "msgid" | "parent">;
+export type Reply = Omit<Row, "body">;
 
 const BRIEF = "m.id, m.list, m.month, m.seq, m.page, m.sent, m.author, " +
     "m.address, m.subject";
@@ -76,6 +77,8 @@ export interface Find {
 	/* An FTS5 expression, from src/query.ts. */
 	match: string;
 	list?: string;
+	/* Any of these, if list is not given. */
+	lists?: string[];
 	since?: number;
 	before?: number;
 	sort: "relevance" | "newest" | "oldest";
@@ -376,6 +379,11 @@ export class Store {
 			}
 		};
 		add("m.list =", f.list);
+		if (f.list === undefined && f.lists !== undefined) {
+			args.push(JSON.stringify(f.lists));
+			where.push("m.list IN (SELECT value FROM " +
+			    `json_each(?${args.length}))`);
+		}
 		add("m.sent >=", f.since);
 		add("m.sent <", f.before);
 		/* CROSS JOIN has SQLite do the search first, and once. */
@@ -428,6 +436,14 @@ export class Store {
 		return (await this.db.prepare(`SELECT ${BRIEF} FROM messages m ` +
 		    "WHERE m.list = ? AND m.month = ? ORDER BY +m.sent, m.id")
 		    .bind(list, month).all<Brief>()).results;
+	}
+
+	/* A month's messages with what each answers, but not their bodies. */
+	async replies(list: string, month: string): Promise<Reply[]> {
+		return (await this.db.prepare(`SELECT ${BRIEF}, m.msgid, ` +
+		    "m.parent FROM messages m WHERE m.list = ? AND m.month = ? " +
+		    "ORDER BY +m.sent, m.id").bind(list, month)
+		    .all<Reply>()).results;
 	}
 
 	/*
