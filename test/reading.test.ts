@@ -272,6 +272,89 @@ test("a search with more than one page", async () => {
 	assert.doesNotMatch(by, /<script|<b onload/);
 });
 
+const form = (q: string, headers = {}) => ({ method: "POST", body: q,
+    headers: { "content-type": "application/x-www-form-urlencoded",
+    origin: `https://${HOST}`, ...headers } });
+
+test("a question, answered from the messages", async () => {
+	const x = new World();
+	await put(x, "nsd-users", "2017-03", MARCH);
+	await put(x, "bind-users", "2017-03", [mail("Di Dove",
+	    "2017-03-01 10:00:00", "transfers", "m@example.org", "Not here.")]);
+	const heard: string[] = [];
+	let answers: string[] = [];
+	const AI = { run: async (_: string, input: any) => {
+		heard.push(input.messages[1].content);
+		if (answers.length === 0)
+			throw new Error("secret question");
+		/* Workers AI's models answer in one shape or the other. */
+		const t = answers.shift();
+		return heard.length % 2 === 1 ? { response: t } :
+		    { choices: [{ message: { content: t } }] };
+	} };
+	const e = env({ DB: x.db, ARCHIVE: x.bucket, AI, ASKS_PER_DAY: "5" });
+	const put_ = async (q: string, more = {}) => {
+		heard.length = 0;
+		const r = await go("/ask", { ...e, ...more }, form(q));
+		return { status: r.status, page: await r.text(), r };
+	};
+	answers = ["1. zone transfers\n- nonsense here\n\"",
+	    `It stops [1], they say [2][99].\n\n${HOSTILE} [x](http://x.example)`];
+	const one = await put_("q=why+do+transfers+stop");
+	assert.equal(one.status, 200);
+	assert.match(one.page, /It stops <a class="cite" href="\/pipermail\/nsd-users\/2017-March\/000101\.html">\[1\]<\/a>/);
+	assert.doesNotMatch(one.page, /\[99\]|<script|<b onload|href="http:\/\/x|Di Dove/);
+	assert.match(one.page, /<h2>What it read<\/h2>/);
+	assert.match(one.page, /by an AI model/);
+	assert.equal(one.r.headers.get("cache-control"), "private, no-store");
+	assert.match(heard[1], /\[1\] nsd-users, 2017-03-05, from Bo Bright/);
+	/* What a message quotes is not taken for its author's words. */
+	assert.doesNotMatch(heard[1], /> It stops|Not here/);
+	/* One that cites nothing it was given is not shown. */
+	for (const t of ["Because I say so.", "It is so [44].", "NOT FOUND [1]"]) {
+		answers = ["transfers", t];
+		const r = await put_("q=transfers");
+		assert.match(r.page, /do not seem to/);
+		assert.ok(!r.page.includes(t.slice(0, 8)), t);
+	}
+	/* Nor is what went wrong, which could quote the question. */
+	const bad = await put_("q=transfers");
+	assert.equal(bad.status, 503);
+	assert.doesNotMatch(bad.page, /secret/);
+	/* That was five; the sixth waits for tomorrow, and asks nobody. */
+	const late = await put_("q=transfers");
+	assert.equal(late.status, 429);
+	assert.equal(heard.length, 0);
+	assert.equal(await x.store.takeAsk("2026-12-11", 1), true);
+	assert.equal(await x.store.takeAsk("2026-12-11", 1), false);
+	/* Within the years asked for. */
+	answers = ["transfers"];
+	assert.match((await put_("q=transfers&since=2018",
+	    { ASKS_PER_DAY: "99" })).page, /do not seem to/);
+	assert.equal(heard.length, 1);
+});
+
+test("a question that is not to be asked", async () => {
+	const AI = { run: async () => assert.fail("asked") };
+	const e = env({ AI, ASKS_PER_DAY: "5" });
+	const status = async (q: string, more = {}, headers = {}) =>
+	    (await go("/ask", { ...e, ...more }, form(q, headers))).status;
+	assert.equal(await status("q=a", {}, { origin: "https://x.example" }), 403);
+	assert.equal(await status("q=a", {}, { origin: "null" }), 403);
+	assert.equal(await status("q=%3F"), 400);
+	assert.equal(await status(`q=${"a".repeat(9000)}`), 413);
+	assert.equal(await status("q=a", { READING_OPEN: "no" }), 403);
+	assert.equal(await status("q=a", { ASK_LIMITER:
+	    { limit: async () => ({ success: false }) } }), 429);
+	assert.equal(await status("q=a", { ASKS_PER_DAY: "0" }), 405);
+	assert.equal(await status("q=a", { AI: undefined }), 405);
+	assert.equal((await go("/ask", e)).headers.get("location"), "/search");
+	/* The button is there only if it does something. */
+	assert.match(await (await go("/", e)).text(), /formaction="\/ask"/);
+	assert.doesNotMatch(await text("/"), /formaction/);
+	assert.doesNotMatch(await text("/search?q=zone"), /formaction/);
+});
+
 const reply = (id: number, msgid: string | null, parent: string | null) =>
     ({ id, msgid, parent }) as Reply;
 const shape = (ms: Reply[]) => threads(ms).map((x) => [x.m.id, x.depth]);

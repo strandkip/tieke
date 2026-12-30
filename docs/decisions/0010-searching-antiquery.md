@@ -1,6 +1,6 @@
 # 0010. Searching Antiquery
 
-- **Status:** Proposed. Joe asked for "a bit more of a rich search
+- **Status:** Accepted. Joe asked for "a bit more of a rich search
   experience across these lists than a simple text box labelled 'Search'"
   (30 December 2026)
 - **Recorded:** 30 December 2026

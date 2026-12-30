@@ -32,6 +32,17 @@ export const REQUESTS_PER_MINUTE = 120;
 /* dns_mail_search calls per client, per minute (SEARCH_LIMITER). */
 export const SEARCHES_PER_MINUTE = 30;
 
+/*
+ * Questions put to the model (src/ask.ts): per client, per minute
+ * (ASK_LIMITER), and how many messages it reads for one, and how much of
+ * each. ASKS_PER_DAY, in wrangler.jsonc, is for everybody together.
+ */
+export const ASKS_PER_MINUTE = 5;
+export const ASK_MESSAGES = 12;
+export const ASK_TEXT = 2000;
+/* The largest form with a question in it. */
+export const MAX_ASK = 8 * 1024;
+
 /* Messages in one JSON-RPC batch; each counts as a request. */
 export const BATCH_MAX = 20;
 

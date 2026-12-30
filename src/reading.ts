@@ -29,6 +29,7 @@
  * through esc().
  */
 
+import { type Ai, ask } from "./ask.ts";
 import { dirOf } from "./archive.ts";
 import { monthsOf } from "./crawl.ts";
 import { MATCHES, MAX_DEPTH, MAX_QUERY } from "./limits.ts";
@@ -128,6 +129,10 @@ button { background: var(--navy); color: #fff; border-color: var(--navy); }
 .ask { flex-wrap: nowrap; gap: .5rem; }
 .ask input { font-size: 1.15rem; padding: .6rem .9rem; }
 .ask button { font-size: 1.05rem; padding: .6rem 1.2rem; }
+.ask .other { background: var(--bg); color: var(--heading); }
+.answer { border-left: 4px solid var(--coral); padding-left: 1.1rem; }
+.cite { font-size: .85rem; text-decoration: none; }
+ol.found { list-style: decimal; padding-left: 2rem; }
 .with { font-size: .95rem; color: var(--muted); }
 .with input, .with select { font-size: .95rem; padding: .25rem .5rem; }
 .with input[name=by] { width: 9rem; }
@@ -199,6 +204,11 @@ footer { margin-top: 3rem; padding-top: 1rem; font-size: .9rem;
 const TIPS = `<p class="small">Put "quotation marks" round a phrase, a - before
 a word to leave out, and a * after the beginning of one.</p>`;
 
+/* The same words can be looked for, or put to the model. */
+const buttons = (asks: boolean) => `<button>Find</button>${asks ?
+    ` <button class="other" formaction="/ask" formmethod="post">Ask` +
+    "</button>" : ""}`;
+
 const input = (q = "") => `<input type="search" name="q" ` +
     `value="${esc(q)}" maxlength="${MAX_QUERY}" aria-label="Words to find" ` +
     `placeholder="Search">`;
@@ -258,7 +268,8 @@ function bars(rows: MonthRow[], s: Source, now: number): string {
 
 const total = (rows: MonthRow[]) => rows.reduce((n, r) => n + r.messages, 0);
 
-async function front(store: Store, now: number): Promise<string> {
+async function front(store: Store, now: number, asks: boolean):
+    Promise<string> {
 	const all = await Promise.all(READING.map(async (s) =>
 	    ({ s, rows: await store.months(s.list) })));
 	return `<div class="hello"><img src="/antiquery.svg" width="132" height="132"
@@ -267,7 +278,7 @@ alt="A seagull librarian with her arms full of books">
 <p class="lead">What the people who write and run DNS software have told each
 other.</p></div></div>
 <form class="search" action="/search">
-<div class="ask">${input()}<button>Find</button></div>
+<div class="ask">${input()}${buttons(asks)}</div>
 <p class="small"><a href="/search">More ways to search</a></p>
 </form>
 <ul class="lists">
@@ -516,6 +527,14 @@ function asked(p: URLSearchParams): Asked {
 	};
 }
 
+/* The lists and the times that it is for. */
+const within = (a: Asked) => ({
+	lists: a.lists.length === 0 ? READING.map((s) => s.list) : a.lists,
+	since: a.since === undefined ? undefined : Date.UTC(a.since, 0) / 1000,
+	before: a.until === undefined ? undefined :
+	    Date.UTC(a.until + 1, 0) / 1000,
+});
+
 /* The address of a search like this one, but for what is changed. */
 function searchPath(a: Asked, change: Partial<Asked> = {}): string {
 	const x = { ...a, skip: 0, ...change };
@@ -544,8 +563,8 @@ const yearsHeld = (now: number) => {
 };
 
 /* The form, with how many each list has once something is asked for. */
-function searchForm(a: Asked, now: number, counts?: Map<string, number>):
-    string {
+function searchForm(a: Asked, now: number, asks: boolean,
+    counts?: Map<string, number>): string {
 	const option = (v: string, text: string, on: boolean) =>
 	    `<option value="${v}"${on ? " selected" : ""}>${text}</option>`;
 	const years = (name: string, says: string, on?: number) =>
@@ -553,7 +572,7 @@ function searchForm(a: Asked, now: number, counts?: Map<string, number>):
 	    on === undefined)}${yearsHeld(now).map((y) => option(String(y),
 	    String(y), y === on)).join("")}</select></label>`;
 	return `<form class="search" action="/search">
-<div class="ask">${input(a.q)}<button>Find</button></div>
+<div class="ask">${input(a.q)}${buttons(asks)}</div>
 <div class="with"><label>By <input name="by" value="${esc(a.by)}" ` +
 	    `maxlength="100" placeholder="anyone"></label>
 ${years("since", "From", a.since)}
@@ -592,20 +611,14 @@ function when(a: Asked, now: number, byYear: Map<number, number>): string {
 `;
 }
 
-async function searchPage(store: Store, p: URLSearchParams, now: number):
-    Promise<{ status: number; main: string }> {
+async function searchPage(store: Store, p: URLSearchParams, now: number,
+    asks: boolean): Promise<{ status: number; main: string }> {
 	const a = asked(p);
 	const h1 = "<h1>Search</h1>\n";
 	if (a.q === "" && a.by === "")
-		return { status: 200, main: `${h1}${searchForm(a, now)}${TIPS}` };
+		return { status: 200, main: `${h1}${searchForm(a, now, asks)}${TIPS}` };
 	const all = READING.map((s) => s.list);
-	const narrow = {
-		lists: a.lists.length === 0 ? all : a.lists,
-		since: a.since === undefined ? undefined :
-		    Date.UTC(a.since, 0) / 1000,
-		before: a.until === undefined ? undefined :
-		    Date.UTC(a.until + 1, 0) / 1000,
-	};
+	const narrow = within(a);
 	const run = async (any: boolean) => {
 		const match = matchFor(a.q === "" ? undefined : a.q,
 		    a.by === "" ? undefined : a.by,
@@ -629,7 +642,7 @@ async function searchPage(store: Store, p: URLSearchParams, now: number):
 	} catch (e) {
 		if (!(e instanceof InputError))
 			throw e;
-		return { status: 400, main: `${h1}${searchForm(a, now)}<p>Give at ` +
+		return { status: 400, main: `${h1}${searchForm(a, now, asks)}<p>Give at ` +
 		    "least one word to find, and not too many.</p>" };
 	}
 	const byList = new Map<string, number>();
@@ -640,7 +653,7 @@ async function searchPage(store: Store, p: URLSearchParams, now: number):
 		if (narrow.lists.includes(list))
 			byYear.set(year, (byYear.get(year) ?? 0) + n);
 	}
-	const top = `${h1}${searchForm(a, now, byList)}`;
+	const top = `${h1}${searchForm(a, now, asks, byList)}`;
 	if (r.years.length === 0)
 		return { status: 200, main: `${top}<p>Nothing found.</p>${TIPS}` };
 	const chart = byYear.size === 0 ? "" : when(a, now, byYear);
@@ -676,8 +689,63 @@ ${r.found.map((m) => {
 	    `<a href="${searchPath(a, { skip: next })}">More →</a>` : ""}</nav>` };
 }
 
+export interface Asking {
+	ai: Ai;
+	/* Questions a day, from everybody together. */
+	most: number;
+}
+
+/* An answer's text, its citations made links to what was read. */
+export function answerHtml(text: string, read: Row[]): string {
+	return text.split(/\n\s*\n/).map((x) => `<p>${esc(x.trim())
+	    .replace(/\[([0-9]{1,2})\]/g, (_, n) => {
+		const m = read[Number(n) - 1];
+		const s = m && READING.find((y) => y.list === m.list);
+		return s ? `<a class="cite" href="${pathOf(s, m)}">[${Number(n)}]` +
+		    "</a>" : "";
+	})}</p>`).join("\n");
+}
+
+export async function askPage(p: URLSearchParams, store: Store, now: number,
+    open: boolean, { ai, most }: Asking): Promise<Page> {
+	const a = asked(p);
+	const form = `<h1>Ask</h1>\n${searchForm(a, now, true)}`;
+	const page = (status: number, main: string): Page => ({ status,
+	    html: shell(open, "Ask", form + main, undefined, false) });
+	const instead = `<a href="${searchPath(a)}">Search for it instead</a>.`;
+	if (!/[\p{L}\p{N}]/u.test(a.q))
+		return page(400, "<p>Type a question first.</p>");
+	if (!await store.takeAsk(new Date(now).toISOString().slice(0, 10), most))
+		return page(429, "<p>That is all the questions for today. There " +
+		    `are more after midnight UTC. ${instead}</p>`);
+	let r;
+	try {
+		r = await ask(ai, store, a.q, { ...within(a),
+		    by: a.by === "" ? undefined : a.by });
+	} catch {
+		/* Not why: the reason could quote the question. */
+		return page(503, "<p>The model that answers questions is not " +
+		    `working just now. ${instead}</p>`);
+	}
+	const said = r.text === "" ? "<p>The lists held here do not seem to " +
+	    `answer that. ${instead}</p>` :
+	    `<div class="answer">${answerHtml(r.text, r.read)}
+<p class="small">Written by an AI model from the messages below, and it can be
+wrong. Follow the numbers to what people really said.</p></div>`;
+	return page(200, `${said}
+${r.read.length === 0 ? "" : `<h2>What it read</h2>
+<ol class="found">
+${r.read.map((m) => {
+		const s = READING.find((x) => x.list === m.list)!;
+		return `<li><a href="${pathOf(s, m)}">${subjectOf(m)}</a><br>` +
+		    `<span class="who">${esc(m.author)}, ${full(m.sent)}, ` +
+		    `${s.list}</span></li>`;
+	}).join("\n")}
+</ol>`}`);
+}
+
 export async function readingPage(url: URL, store: Store, now: number,
-    open: boolean): Promise<Page> {
+    open: boolean, asks = false): Promise<Page> {
 	const page = (title: string, main: string, s?: Source, status = 200,
 	    top = true): Page => ({ status, html: shell(open, title, main, s,
 	    top) });
@@ -685,12 +753,15 @@ export async function readingPage(url: URL, store: Store, now: number,
 	    page("Not found", `<h1>Not found</h1>\n<p>${why}</p>`, s, 404);
 	const path = url.pathname;
 	if (path === "/" )
-		return page("Antiquery", await front(store, now), undefined, 200,
+		return page("Antiquery", await front(store, now, asks), undefined, 200,
 		    false);
 	if (path === "/pipermail" || path === "/pipermail/")
 		return { status: 301, html: "", to: "/" };
+	if (path === "/ask")
+		return { status: 301, html: "", to: "/search" };
 	if (path === "/search") {
-		const r = await searchPage(store, url.searchParams, now);
+		const r = await searchPage(store, url.searchParams, now,
+		    asks);
 		return page("Search", r.main, undefined, r.status, false);
 	}
 	const at = /^\/pipermail\/([a-z0-9-]{1,40})(?:\/(.*))?$/.exec(path);

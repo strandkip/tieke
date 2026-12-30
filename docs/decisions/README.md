@@ -15,7 +15,8 @@ why.
 | [0007](0007-powerdns-knot-opendnssec.md) | PowerDNS's, Knot DNS's and OpenDNSSEC's lists | Accepted |
 | [0008](0008-operations-and-implementation.md) | More lists about operations and implementation | Accepted |
 | [0009](0009-pages-for-reading.md) | Pages for people to read the archives in | Accepted |
-| [0010](0010-searching-antiquery.md) | Searching Antiquery | Proposed |
+| [0010](0010-searching-antiquery.md) | Searching Antiquery | Accepted |
+| [0011](0011-asking-questions.md) | Asking the archives questions | Proposed |
 
 A proposed decision is accepted when the maintainer merges the pull
 request that brings it.

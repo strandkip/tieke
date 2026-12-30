@@ -137,6 +137,7 @@ test("wrangler.jsonc and package.json agree with the source", () => {
 	assert.deepEqual(by, {
 		LIMITER: { limit: limits.REQUESTS_PER_MINUTE, period: 60 },
 		SEARCH_LIMITER: { limit: limits.SEARCHES_PER_MINUTE, period: 60 },
+		ASK_LIMITER: { limit: limits.ASKS_PER_MINUTE, period: 60 },
 	});
 	assert.equal(JSON.parse(readFileSync(new URL("../package.json",
 	    import.meta.url), "utf8")).version, VERSION);

@@ -455,6 +455,29 @@ export class Store {
 		    extract: extracts.get(x.id) ?? "" })) };
 	}
 
+	async byIds(ids: number[]): Promise<Row[]> {
+		return (await this.db.prepare("SELECT * FROM messages WHERE id IN " +
+		    "(SELECT value FROM json_each(?))").bind(JSON.stringify(ids))
+		    .all<Row>()).results;
+	}
+
+	/*
+	 * Counts a question, of `most` on a day such as 2026-12-30; false if
+	 * there have been that many. It is a count, and says nothing of who
+	 * asked, or what.
+	 */
+	async takeAsk(day: string, most: number): Promise<boolean> {
+		if (!(most >= 1))
+			return false;
+		return await this.db.prepare("INSERT INTO state (k, v) VALUES " +
+		    "('asked', ?1 || ' 1') ON CONFLICT (k) DO UPDATE SET v = " +
+		    "?1 || ' ' || CASE WHEN substr(state.v, 1, 10) = ?1 THEN " +
+		    "CAST(substr(state.v, 12) AS INTEGER) + 1 ELSE 1 END " +
+		    "WHERE substr(state.v, 1, 10) <> ?1 OR " +
+		    "CAST(substr(state.v, 12) AS INTEGER) < ?2 RETURNING v")
+		    .bind(day, most).first() !== null;
+	}
+
 	async bySeq(list: string, month: string, seq: number):
 	    Promise<Row | null> {
 		return this.db.prepare("SELECT * FROM messages WHERE list = ? " +

@@ -38,6 +38,8 @@ more than its speed.
 - `src/reading.ts`: the pages for people to read the archives in, on
   `READING_HOST`; `reading()` in `src/app.ts` decides who may
   (decision 0009).
+- `src/ask.ts`: questions, answered by a model on Workers AI from messages
+  that the index finds (decision 0011).
 - `src/client.ts`: whom a request is counted against; the same file as
   korimako's and whēkau's.
 - `test/world.ts`: D1 on `node:sqlite`, R2 in a map, and a made-up
@@ -64,6 +66,9 @@ more than its speed.
 - Mark a list `reading` only once Joe says so. Never set `READING_OPEN` to
   `yes`, or link to those pages from anywhere, without Joe's word.
   Everything of a message goes into a page through `esc()`.
+- What a model writes is as hostile as what it read: `answerHtml` escapes it,
+  and links only citations of messages we gave it. Do not give it tools, or
+  show an answer that cites nothing.
 - In SQL that joins, use `CROSS JOIN` to fix the order. SQLite chose to
   read the whole list for each message of a thread, and to repeat the
   full-text search for each message; D1 charges for rows read. A test
