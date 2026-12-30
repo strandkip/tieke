@@ -45,7 +45,8 @@ const RULES = [
 	"It asks for the current month's file once a day, unless the list " +
 	    "has closed, and for the " +
 	    "previous month's in the first three days of a month, again " +
-	    "only if it has changed, where the server can say so.",
+	    "only if it has changed, where the server can say so. For an " +
+	    "archive filed by the quarter, read quarter for month.",
 	"If the server answers 429 or 5xx, or not at all, it waits an hour, " +
 	    "then two, up to a day, or as long as Retry-After asks.",
 	"Searches are answered from our own copy, and never reach the " +
