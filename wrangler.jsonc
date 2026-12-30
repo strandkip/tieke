@@ -58,7 +58,7 @@
 	// but closed to robots and announced nowhere, "yes" is open.
 	"vars": {
 		"READING_HOST": "antiquery.org",
-		"READING_OPEN": "unlisted",
+		"READING_OPEN": "yes",
 		// Questions a day, from everybody together: what the model can
 		// cost (decision 0011). "0" turns them off.
 		"ASKS_PER_DAY": "50"

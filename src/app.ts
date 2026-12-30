@@ -101,6 +101,13 @@ async function reading(req: Request, url: URL, env: Env, now: number):
 		    { allow: "GET, HEAD" });
 	if (!open && env.READING_OPEN !== "unlisted")
 		return plain(403, "not open yet\n");
+	/*
+	 * Unlisted, robots must be able to read the noindex, so nothing is
+	 * closed. Open, searches are, or a robot could follow them for ever.
+	 */
+	if (url.pathname === "/robots.txt")
+		return plain(200, `User-agent: *\nDisallow:${open ? " /search" :
+		    ""}\n`);
 	const key = clientKey(req.headers.get("cf-connecting-ip"));
 	const limiter = asking ? env.ASK_LIMITER :
 	    url.pathname === "/search" ? env.SEARCH_LIMITER : env.LIMITER;

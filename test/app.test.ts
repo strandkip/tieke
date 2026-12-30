@@ -63,6 +63,9 @@ test("the pages, for people and for programs", async () => {
 		assert.ok(front.includes(t.name));
 	for (const s of SERVERS)
 		assert.ok(front.includes(s.host));
+	assert.match(front, /https:\/\/antiquery\.org\/ has some/);
+	assert.match(await (await go("/", { headers: { accept: "text/html" } }))
+	    .text(), /href="https:\/\/antiquery\.org\/">Antiquery</);
 	assert.match(front, /120 requests and 30 searches a minute/);
 	const crawler = await (await go("/crawler")).text();
 	assert.ok(crawler.includes(`tieke/${VERSION} (+https://`));

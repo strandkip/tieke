@@ -66,6 +66,17 @@ const go = (path: string, e = env(), init?: RequestInit) =>
     handleRequest(new Request(`https://${HOST}${path}`, init), e, now);
 const text = async (path: string) => (await go(path)).text();
 
+test("what robots may read", async () => {
+	const robots = async (o: string) =>
+	    (await go("/robots.txt", env({ READING_OPEN: o }))).text();
+	assert.equal(await robots("yes"), "User-agent: *\nDisallow: /search\n");
+	/* Or they would never see that a page says noindex. */
+	assert.equal(await robots("unlisted"), "User-agent: *\nDisallow:\n");
+	const r = await go("/");
+	assert.equal(r.headers.get("x-robots-tag"), null);
+	assert.doesNotMatch(await r.text(), /noindex/);
+});
+
 test("shut until it is opened", async () => {
 	for (const shut of [undefined, "no", "true"]) {
 		const e = env({ READING_OPEN: shut });

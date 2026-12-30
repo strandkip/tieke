@@ -23,6 +23,11 @@ nothing links to them, and robots are told to keep out ("nobody knows it is
 there until we tell them": Joe, 30 December 2026). They are announced, and
 `READING_OPEN` becomes `yes`, only once whoever runs the lists has agreed.
 
+They were opened to everybody, search engines included, later the same day:
+NLnet Labs was happy with it, and Joe said to go ahead before all of its
+lists had been copied. tīeke's page links to them. Only searches are closed
+to robots, which could otherwise follow them for ever.
+
 ## Reason
 
 NLnet Labs has moved its lists to a forum and

@@ -63,6 +63,9 @@ export const esc = (s: string) => s.replace(/&/g, "&amp;")
     .replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const sentence = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 
+/* The pages for people: src/reading.ts. */
+const ANTIQUERY = "https://antiquery.org/";
+
 const LIMITS = `${REQUESTS_PER_MINUTE} requests and ${SEARCHES_PER_MINUTE} ` +
     "searches a minute, per client address (per /64 for IPv6)";
 const PRIVACY = "nothing about the requests is logged or kept, beyond " +
@@ -93,6 +96,9 @@ how to turn it away.
 The messages belong to the people who wrote them, and every answer links
 to the archive they came from. tīeke is not run by those who run the
 lists.
+
+For people: ${ANTIQUERY} has some of these archives to read,
+search and ask questions of.
 
 Strandkip's MCP servers:
 ${SERVERS.map((x) => `  ${x.name}${x.name === "tīeke" ? " (this one)" : ""}: ` +
@@ -237,6 +243,8 @@ ${TOOLS.map(([n, d]) => `<div class="tool">
 ${SOURCES.map((s) => `<li><a href="${esc(s.base)}">${esc(s.list)}</a>: ` +
     `${esc(s.about)}</li>`).join("\n")}
 </ul>
+<p>To read some of them yourself, search them, or ask them a question, there
+is <a href="${ANTIQUERY}">Antiquery</a>.</p>
 <p class="small">The messages belong to the people who wrote them, and every
 answer links to the archive they came from. tīeke is not run by those who
 run the lists. There is a page about <a href="/crawler">its crawler</a>, and
