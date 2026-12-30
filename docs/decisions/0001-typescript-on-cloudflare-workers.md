@@ -1,6 +1,6 @@
 # 0001. TypeScript on Cloudflare Workers
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Recorded:** 30 December 2026
 
 ## Decision

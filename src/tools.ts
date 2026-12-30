@@ -81,11 +81,12 @@ function partial(held: Held[], now: number, list?: string): string {
 		if (list !== undefined && s.list !== list)
 			continue;
 		const all = monthsOf(s.first, now).length;
-		const have = held.find((h) => h.list === s.list)?.months ?? 0;
-		/* A month or two may be empty, the current one above all. */
+		const have = held.find((h) => h.list === s.list)?.settled ?? 0;
+		/* The newest month or two may be waiting for today's news. */
 		if (have < all - 2)
 			out.push(`Only ${have} of the ${all} months of ${s.list} ` +
-			    "are held so far, so older messages may be missing.");
+			    "have been fetched so far, so older messages may be " +
+			    "missing.");
 	}
 	return out.length > 0 ? `\n${out.join("\n")}` : "";
 }
@@ -247,9 +248,12 @@ export async function lists(ctx: Ctx): Promise<string> {
 		}
 		out += `  Held: ${plural(h.messages, "message")} from ` +
 		    `${dayOf(h.first)} to ${dayOf(h.last)}, in ` +
-		    `${plural(h.months, "month")} of ` +
-		    `${monthsOf(s.first, ctx.now).length}\n` +
+		    `${plural(h.months, "month")}\n` +
 		    `  Last asked for news: ${when((h.checked ?? 0) / 1000)}\n`;
+		const all = monthsOf(s.first, ctx.now).length;
+		if (h.settled < all - 2)
+			out += `  Fetched so far: ${h.settled} of its ${all} ` +
+			    "months, newest first\n";
 		if (h.problems > 0)
 			out += "  Months whose files could not be used whole: " +
 			    `${h.problems}\n`;

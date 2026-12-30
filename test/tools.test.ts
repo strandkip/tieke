@@ -21,7 +21,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { indexMonth } from "../src/crawl.ts";
+import { indexMonth, monthsOf } from "../src/crawl.ts";
 import { matchFor, terms } from "../src/query.ts";
 import { SOURCES } from "../src/sources.ts";
 import { InputError } from "../src/text.ts";
@@ -32,15 +32,15 @@ import { at, DEC, indexOf, type Mail, mail, NOV, OCT, textOf, World } from
 const BASE = SOURCES[0].base;
 const now = at("2026-12-10 12:00");
 
-async function put(w: World, month: string, ms: Mail[], first: number):
-    Promise<void> {
+async function put(w: World, month: string, ms: Mail[], first: number,
+    s = SOURCES[0]): Promise<void> {
 	const { gzipSync } = await import("node:zlib");
-	await w.store.putText("dns-operations", month,
+	await w.store.putText(s.list, month,
 	    new Uint8Array(gzipSync(textOf(ms))),
 	    { checked: now, modified: null, etag: null });
-	await w.store.putIndex("dns-operations", month,
+	await w.store.putIndex(s.list, month,
 	    new TextEncoder().encode(indexOf(ms, first)));
-	await indexMonth(w.store, SOURCES[0], month);
+	await indexMonth(w.store, s, month);
 }
 
 async function world(): Promise<World> {
@@ -68,7 +68,7 @@ test("search: the answer", async () => {
 	    `   Cy Clone, 2026-11-20 08:00 UTC\n` +
 	    `   ${BASE}2026-November/000103\\.html\n   How do you `));
 	/* The real archive is longer than the one made up here. */
-	assert.match(out, /Only 3 of the 251 months of dns-operations are/);
+	assert.match(out, /Only 3 of the 251 months of dns-operations have/);
 });
 
 test("search: words, phrases, prefixes, exclusions, columns", async () => {
@@ -237,8 +237,30 @@ test("lists", async () => {
 	const out = await lists(ctx);
 	assert.match(out, /Held: 5 messages from 2026-10-05 to 2026-12-01, in 3 /);
 	assert.match(out, /Last asked for news: 2026-12-10 12:00 UTC/);
+	assert.match(out, /Fetched so far: 3 of its 251 months, newest first/);
 	const x = new World();
 	assert.match(await lists({ store: x.store, now }), /Nothing is held yet/);
+});
+
+test("a list with months without mail is still a whole one", async () => {
+	const x = new World();
+	const s = SOURCES[1];
+	const c = { store: x.store, now };
+	const all = monthsOf(s.first, now);
+	/* Two months may be waiting for news, but not three. */
+	for (const m of all.slice(3))
+		await x.store.checked(s.list, m, now);
+	await put(x, "2012-03", OCT, 100, s);
+	const a = { query: "resolvers", list: s.list };
+	assert.match(await search(c, a), /Only 238 of the 241 months/);
+	assert.match(await lists(c), /Fetched so far: 238 of its 241 months/);
+	await x.store.checked(s.list, all[2], now);
+	assert.doesNotMatch(await search(c, a), /so far/);
+	const out = await lists(c);
+	assert.match(out, /Held: 2 messages from .*, in 1 month\n/);
+	assert.doesNotMatch(out, /so far/);
+	assert.match(await read(c, { month: "2012-04", list: s.list }),
+	    /^No messages are held for as112-ops in 2012-04\.\n$/);
 });
 
 test("each query reads what it must, not the whole list", async () => {

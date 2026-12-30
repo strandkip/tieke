@@ -1,6 +1,6 @@
 # 0003. Tests on plain Node.js, with its SQLite
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Recorded:** 30 December 2026
 
 ## Decision
