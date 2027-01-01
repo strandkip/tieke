@@ -25,7 +25,7 @@ import { test } from "node:test";
 import { gzipSync } from "node:zlib";
 import { type Env, handleRequest } from "../src/app.ts";
 import { indexMonth } from "../src/crawl.ts";
-import { bodyHtml, byline, threads, untagged } from "../src/reading.ts";
+import { bodyHtml, byline, condition, threads, untagged } from "../src/reading.ts";
 import { COLLECTIONS, SOURCES, sourceOf } from "../src/sources.ts";
 import type { MonthRow, Reply } from "../src/store.ts";
 import { at, exportOf, indexOf, mail, type Mail, textOf, World } from "./world.ts";
@@ -87,7 +87,8 @@ test("what robots may read", async () => {
 test("shut until it is opened", async () => {
 	for (const shut of [undefined, "no", "true"]) {
 		const e = env({ READING_OPEN: shut });
-		for (const path of ["/", "/contribute", "/search?q=zone",
+		for (const path of ["/", "/about", "/contribute", "/status",
+		    "/search?q=zone",
 		    "/pipermail/nsd-users/2017-March/000100.html"]) {
 			const r = await go(path, e);
 			assert.equal(r.status, 403);
@@ -216,7 +217,83 @@ test("a page for those who run lists", async () => {
 	assert.match(page, /href="https:\/\/tieke\.mcp\.strandkip\.nl\/crawler"/);
 	for (const path of ["/", "/search", "/collection/isc/",
 	    "/pipermail/nsd-users/", "/pipermail/namedroppers/"])
-		assert.match(await text(path), /href="\/contribute"/);
+		for (const to of ["about", "contribute", "status"])
+			assert.ok((await text(path)).includes(`href="/${to}"`),
+			    `${path} to ${to}`);
+});
+
+test("the page about it all", async () => {
+	const page = await text("/about");
+	assert.match(page, /<h1>About Antiquery</);
+	assert.match(page, /href="https:\/\/tieke\.mcp\.strandkip\.nl\/crawler"/);
+});
+
+test("the status of each list", async () => {
+	const page = await text("/status");
+	const row = (list: string) => page.split("<tr>").find((r) =>
+	    r.includes(`href="/pipermail/${list}/"`))!;
+	for (const s of SOURCES)
+		assert.equal(row(s.list) !== undefined, s.reading === true, s.list);
+	assert.doesNotMatch(page, /dns-wg/);
+	assert.match(page, /We hold 4 messages from 22 lists/);
+	assert.match(page, /21 lists of 22 are not up to date/);
+	const nsd = row("nsd-users");
+	assert.match(nsd, /href="https:\/\/lists\.nlnetlabs\.nl\/pipermail\/nsd-users\/">lists\.nlnetlabs\.nl</);
+	assert.match(nsd, /Filling in, 2 of 274 months/);
+	assert.match(nsd, /arrived">10 Dec 2026</);
+	assert.match(nsd, /First message">5 Mar 2017</);
+	assert.match(nsd, /Last message">1 May 2017</);
+	assert.match(nsd, /Messages" class="n">4</);
+	assert.match(row("namedroppers"), /from Randy Bush.*Given to us/);
+});
+
+test("when a list is up to date", () => {
+	const open = sourceOf("dns-operations")!;
+	const all = 251;
+	const h = (settled: number, hours: number) => ({ list: "", messages: 1,
+	    first: 1, last: 1, arrived: 1, months: 1, problems: 0, settled,
+	    checked: now - hours * 3600_000 });
+	const says = (s: typeof open, x: ReturnType<typeof h> | undefined,
+	    paused = false) => {
+		const c = condition(s, x, paused, now);
+		return `${c.ok} ${c.says}`;
+	};
+	assert.equal(says(open, h(all - 2, 30)), "true Up to date");
+	assert.equal(says(open, h(all - 3, 1)),
+	    "false Filling in, 248 of 251 months");
+	assert.equal(says(open, undefined), "false Filling in, 0 of 251 months");
+	assert.equal(says(open, h(all, 40)), "false Late");
+	assert.equal(says(open, h(all, 1), true), "false Waiting for its server");
+	/* One that has closed is not asked for news, so is never late. */
+	assert.equal(says(NSD, h(274, 9999), true), "true Closed, and complete");
+});
+
+test("when something new last arrived", async () => {
+	const x = new World();
+	const s = NSD;
+	const DAY = 86400_000;
+	const arrived = async () => (await x.store.held())[0].arrived;
+	const file = async (ms: Mail[], when: number) => {
+		await x.store.putText(s.list, "2017-03",
+		    new Uint8Array(gzipSync(textOf(ms))),
+		    { checked: when, modified: null, etag: null }, false);
+		await indexMonth(x.store, s, "2017-03");
+	};
+	await file(MARCH.slice(0, 1), now);
+	assert.equal(await arrived(), now);
+	/* The same again is not news, nor is being asked. */
+	await file(MARCH.slice(0, 1), now + DAY);
+	assert.equal(await arrived(), now);
+	await file(MARCH, now + 2 * DAY);
+	assert.equal(await arrived(), now + 2 * DAY);
+	/* Nor is a message taken out. */
+	await file(MARCH.slice(1), now + 3 * DAY);
+	assert.equal(await arrived(), now + 2 * DAY);
+	/* A server is paused until its time, and no longer. */
+	await x.store.setPause("https://a.example", { until: now + 1,
+	    failures: 1, why: "" });
+	assert.deepEqual([...await x.store.paused(now)], ["https://a.example"]);
+	assert.equal((await x.store.paused(now + 1)).size, 0);
 });
 
 test("who is named on a card", () => {

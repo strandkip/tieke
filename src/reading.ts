@@ -35,9 +35,10 @@ import { monthsOf } from "./crawl.ts";
 import { MATCHES, MAX_DEPTH, MAX_QUERY } from "./limits.ts";
 import { CONTACT, esc, FONTS, ISSUES, TIEKE } from "./page.ts";
 import { matchFor, terms } from "./query.ts";
-import { type Collection, COLLECTIONS, type Source, SOURCES } from
+import { type Collection, COLLECTIONS, originOf, type Source, SOURCES } from
     "./sources.ts";
-import type { Brief, MonthRow, Reply, Row, Store } from "./store.ts";
+import type { Brief, Held as Counted, MonthRow, Reply, Row, Store } from
+    "./store.ts";
 import { InputError } from "./text.ts";
 
 export interface Page {
@@ -215,6 +216,28 @@ mark { background: color-mix(in srgb, var(--coral) 35%, transparent);
 footer { margin-top: 3rem; padding-top: 1rem; font-size: .9rem;
   color: var(--muted); border-top: 1px solid
   color-mix(in srgb, var(--muted) 35%, transparent); }
+footer nav { display: flex; gap: 1.5rem; margin-bottom: .6rem; }
+.status { border-collapse: collapse; width: 100%; font-size: .9rem; }
+.status th, .status td { text-align: left; vertical-align: top;
+  padding: .45rem .8rem .45rem 0; }
+.status tr { border-bottom: 1px solid
+  color-mix(in srgb, var(--muted) 25%, transparent); }
+.status thead th { color: var(--muted); font-weight: 400; }
+.status tbody th { font-weight: 600; }
+.status tbody th[colspan] { font: 600 1.05rem Poppins, system-ui, sans-serif;
+  color: var(--heading); padding-top: 1.4rem; }
+.status small { display: block; font-weight: 400; color: var(--muted); }
+.status .n { text-align: right; padding-right: 0; }
+.status td { font-variant-numeric: tabular-nums; }
+.status .bad { color: var(--accent); font-weight: 600; }
+@media (max-width: 44rem) { .status thead { display: none; }
+  .status tr { display: grid; grid-template-columns: 1fr 1fr;
+    gap: 0 1rem; padding: .5rem 0; }
+  .status th, .status td { padding: .1rem 0; }
+  .status tbody th { grid-column: 1 / -1; }
+  .status .n { text-align: left; }
+  .status td::before { content: attr(data-is); display: block;
+    font-size: .8rem; color: var(--muted); font-weight: 400; } }
 @media (max-width: 34rem) { .years { font-size: .7rem; border-spacing: 2px; }
   .years th[scope=row], .years th:first-child { width: 2.3rem; }
   h1 { font-size: 1.5rem; } .hello { gap: 1rem; }
@@ -258,12 +281,13 @@ ${STYLE}
 ${main}
 </main>
 <footer>
+<nav><a href="/about">About</a> <a href="/contribute">Contribute</a>
+<a href="/status">Status</a></nav>
 <p>${s === undefined ? "" : s.kind === "given" ? "The list's mailbox " +
 	    `files came from ${esc(s.from ?? "a reader")}, with our thanks. ` +
 	    "They have some gaps, and many answers are put with what they " +
 	    "answer by their subject alone. " :
-	    `A copy of <a href="${esc(s.base)}">the list's own archive</a>. `}Run a list about the DNS? <a href="/contribute">Contribute it</a>.</p>
-<p>The messages belong to the people who wrote them. To report a
+	    `A copy of <a href="${esc(s.base)}">the list's own archive</a>. `}The messages belong to the people who wrote them. To report a
 problem, or to have a message taken out, open an <a href="${ISSUES}">issue</a>
 or write to <a href="mailto:${CONTACT}">${CONTACT}</a>.</p>
 </footer>
@@ -351,6 +375,44 @@ ${SHOWN.map((c) => {
 </ul>`;
 }
 
+/* What this is, and how it is done. It must stay true of the rest. */
+const ABOUT = `<h1>About Antiquery</h1>
+<p class="lead">Antiquery keeps the archives of mailing lists about the DNS
+in one place, for people to read, search and ask questions of.</p>
+
+<h2>Why</h2>
+<p>Much of what is known about the DNS was never written up. It is in what
+people told each other on mailing lists, and the oldest message here is from
+1983. The archives are spread over many servers. Most of them have no search,
+and some are closing.</p>
+
+<h2>How</h2>
+<ul class="gets">
+<li><b>We keep a copy.</b> <a href="${TIEKE}crawler">Our crawler</a> looks at
+each list's public archive once a day and fetches what is new. It makes at most
+one request a minute to each server, and does what robots.txt says. Some lists
+were given to us as files instead. <a href="/status">Status</a> says where each
+one came from.</li>
+<li><b>We make it easy to search.</b> Words that a message quotes from another
+are left out of the search, so what you find is what its author wrote.</li>
+<li><b>We send you to the source.</b> Every message that we fetched has a link
+to the list's own copy.</li>
+<li><b>An AI model answers questions,</b> using only messages that it is given
+from these lists, and says which. It can be wrong, so read them too.</li>
+<li><b>We do not keep what you look for,</b> or what you ask.</li>
+</ul>
+
+<h2>For agents</h2>
+<p>AI agents can search the same archives through <a href="${TIEKE}">tīeke</a>,
+which Antiquery is part of.</p>
+
+<h2>Who</h2>
+<p>Antiquery is one of Joe Abley's <a href="https://github.com/strandkip">Strandkip</a>
+projects. Most of it was written by Claude, an AI model, and
+<a href="https://github.com/strandkip/tieke">all of its code</a> is public. The
+name is from <i>antiquary</i>, someone who collects old things, and
+<i>query</i>, which is what the DNS is for.</p>`;
+
 /* For those who run lists. It promises only what there is (0014). */
 const CONTRIBUTE = `<h1>Contribute a list</h1>
 <p class="lead">If you run a mailing list about the DNS, we would like to keep
@@ -386,6 +448,86 @@ you use.</span></li>
 <p>Write to <a href="mailto:${CONTACT}">${CONTACT}</a>, or open an
 <a href="${ISSUES}">issue</a>. If your list is here already and you would rather
 it were not, say so in the same way, and we will take it down.</p>`;
+
+const date = (ms: number) => {
+	const d = new Date(ms);
+	return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()].slice(0, 3)} ` +
+	    `${d.getUTCFullYear()}`;
+};
+
+/* A list asked for news each day is late once it has missed one. */
+const LATE = 36 * 3600_000;
+
+/* How a list's copy is doing, and whether that is as it should be. */
+export function condition(s: Source, h: Counted | undefined,
+    paused: boolean, now: number): { ok: boolean; says: string } {
+	if (s.kind === "given")
+		return { ok: true, says: "Given to us" };
+	const all = monthsOf(s, now).length;
+	const have = h?.settled ?? 0;
+	/* The newest month or two may be waiting for today's news. */
+	if (have < all - 2)
+		return { ok: false, says: `Filling in, ${have} of ${all} ` +
+		    `${s.quarterly ? "quarter" : "month"}s` };
+	if (s.last !== undefined)
+		return { ok: true, says: "Closed, and complete" };
+	if (paused)
+		return { ok: false, says: "Waiting for its server" };
+	if (now - (h?.checked ?? 0) > LATE)
+		return { ok: false, says: "Late" };
+	return { ok: true, says: "Up to date" };
+}
+
+async function statusPage(store: Store, now: number): Promise<string> {
+	const [counts, paused] = await Promise.all([store.held(),
+	    store.paused(now)]);
+	let good = 0;
+	let messages = 0;
+	const row = (s: Source) => {
+		const h = counts.find((x) => x.list === s.list);
+		const c = condition(s, h, paused.has(originOf(s)), now);
+		good += c.ok ? 1 : 0;
+		messages += h?.messages ?? 0;
+		const cell = (is: string, v: string, as = "") =>
+		    `<td data-is="${is}"${as}>${v}</td>`;
+		const when = (ms: number | null | undefined) =>
+		    ms === null || ms === undefined ? "-" : date(ms);
+		const sent = (t: number | null | undefined) =>
+		    when(t === null || t === undefined ? t : t * 1000);
+		const from = s.kind === "given" ? `from ${esc(s.from ?? "a reader")}` :
+		    `from <a href="${esc(s.base)}">${new URL(s.base).host}</a>`;
+		const asked = s.kind === "given" || s.last !== undefined ||
+		    !h?.checked ? "" : `<small>checked ${date(h.checked)}, ` +
+		    `${new Date(h.checked).toISOString().slice(11, 16)}</small>`;
+		return `<tr><th scope="row"><a href="${home(s)}">${s.list}</a>` +
+		    `<small>${from}</small></th>` +
+		    cell("Status", c.says + asked, c.ok ? "" : ` class="bad"`) +
+		    cell("New mail arrived", when(h?.arrived)) +
+		    cell("First message", sent(h?.first)) +
+		    cell("Last message", sent(h?.last)) +
+		    cell("Messages", fmt(h?.messages ?? 0), ` class="n"`) +
+		    "</tr>";
+	};
+	const body = SHOWN.map((c) => `<tr><th colspan="6" scope="rowgroup">` +
+	    `${esc(c.name)}</th></tr>\n${listsIn(c).map(row).join("\n")}`)
+	    .join("\n");
+	const bad = READING.length - good;
+	return `<h1>Status</h1>
+<p class="lead">${bad === 0 ? "Everything is up to date." :
+	    `${plural(bad, "list")} of ${READING.length} ${bad === 1 ? "is" :
+	    "are"} not up to date.`} We hold ${plural(messages, "message")} ` +
+	    `from ${READING.length} lists.</p>
+<p>We look for new messages once a day, soon after 04:30 UTC. All times are
+UTC.</p>
+<table class="status">
+<thead><tr><th scope="col">List</th><th scope="col">Status</th>
+<th scope="col">New mail arrived</th><th scope="col">First message</th>
+<th scope="col">Last message</th><th scope="col" class="n">Messages</th></tr></thead>
+<tbody>
+${body}
+</tbody>
+</table>`;
+}
 
 async function collectionPage(store: Store, c: Collection, now: number,
     asks: boolean): Promise<string> {
@@ -924,6 +1066,10 @@ export async function readingPage(url: URL, store: Store, now: number,
 		return { status: 301, html: "", to: "/" };
 	if (path === "/ask")
 		return { status: 301, html: "", to: "/search" };
+	if (path === "/about")
+		return page("About Antiquery", ABOUT);
+	if (path === "/status")
+		return page("Status", await statusPage(store, now));
 	if (path === "/contribute")
 		return page("Contribute a list", CONTRIBUTE);
 	if (path === "/search") {

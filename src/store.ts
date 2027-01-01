@@ -93,6 +93,8 @@ export interface Held {
 	last: number | null;
 	/* When any of its months was last asked for, in milliseconds. */
 	checked: number | null;
+	/* When a new message last arrived, in milliseconds, if it is known. */
+	arrived: number | null;
 	/*
 	 * Months with messages; months there is nothing left to do for,
 	 * those with no mail among them; and months whose files were no use.
@@ -208,6 +210,14 @@ export class Store {
 	async pause(origin: string): Promise<Pause> {
 		return await this.get<Pause>(`pause ${origin}`) ??
 		    { until: 0, failures: 0, why: "" };
+	}
+
+	/* The servers we are leaving alone for now, by origin. */
+	async paused(now: number): Promise<Set<string>> {
+		return new Set((await this.db.prepare("SELECT substr(k, 7) AS " +
+		    "origin FROM state WHERE k GLOB 'pause *' AND " +
+		    "v ->> 'until' > ?").bind(now).all<{ origin: string }>())
+		    .results.map((r) => r.origin));
 	}
 
 	setPause(origin: string, p: Pause): Promise<void> {
@@ -383,8 +393,10 @@ export class Store {
 		chunks(kept.map((m) => JSON.stringify([rowId(source, month, m.seq),
 		    m.subject, `${m.author} ${m.address}`, ownWords(m.body)])),
 		    words);
-		work.push(this.db.prepare("UPDATE months SET parser = ?, " +
-		    "messages = ? WHERE list = ? AND month = ?")
+		/* `checked` is when its file was fetched, which is when they came. */
+		work.push(this.db.prepare("UPDATE months SET parser = ?1, " +
+		    "arrived = iif(?2 > messages, checked, arrived), " +
+		    "messages = ?2 WHERE list = ?3 AND month = ?4")
 		    .bind(parser, kept.length, list, month));
 		await this.db.batch(work);
 	}
@@ -558,7 +570,7 @@ export class Store {
 		    "sum(m.messages) AS messages, sum(m.messages > 0) AS " +
 		    "months, sum(m.index_due = 0 AND m.parser <> 0) AS settled, " +
 		    "sum(m.problem IS NOT NULL) AS problems, " +
-		    "max(m.checked) AS checked, " +
+		    "max(m.checked) AS checked, max(m.arrived) AS arrived, " +
 		    "(SELECT min(sent) FROM messages x WHERE x.list = m.list) " +
 		    "AS first, (SELECT max(sent) FROM messages x " +
 		    "WHERE x.list = m.list) AS last FROM months m " +
