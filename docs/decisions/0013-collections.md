@@ -29,6 +29,10 @@ What is ticked is where it looks (Joe). The boxes are all ticked to begin with,
 and with none ticked the page says so, and neither searches nor asks. They
 were once all clear to begin with, which meant everywhere, and misled.
 
+Of Find and Ask, the one that was pressed to get a page is filled in on it, even
+if it was pressed with nothing to find. On a page that neither gave, such as the
+search page reached by a link, both are plain (Joe).
+
 Protocol Development is not called "IETF": lists from elsewhere belong in it
 too (Joe).
 
