@@ -30,12 +30,13 @@
  */
 
 import { type Ai, ask } from "./ask.ts";
-import { dirOf } from "./archive.ts";
+import { dirOf, pageUrl } from "./archive.ts";
 import { monthsOf } from "./crawl.ts";
 import { MATCHES, MAX_DEPTH, MAX_QUERY } from "./limits.ts";
-import { CONTACT, esc, FONTS, ISSUES } from "./page.ts";
+import { CONTACT, esc, FONTS, ISSUES, TIEKE } from "./page.ts";
 import { matchFor, terms } from "./query.ts";
-import { type Source, SOURCES } from "./sources.ts";
+import { type Collection, COLLECTIONS, type Source, SOURCES } from
+    "./sources.ts";
 import type { Brief, MonthRow, Reply, Row, Store } from "./store.ts";
 import { InputError } from "./text.ts";
 
@@ -47,6 +48,12 @@ export interface Page {
 }
 
 const READING = SOURCES.filter((s) => s.reading);
+const listsIn = (c: Collection) =>
+    READING.filter((s) => s.collection === c.id);
+/* Those with something in them to read. */
+const SHOWN = COLLECTIONS.filter((c) => listsIn(c).length > 0);
+const collectionOf = (s: Source) =>
+    SHOWN.find((c) => c.id === s.collection)!;
 
 const MONTHS = ["January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December"];
@@ -69,6 +76,7 @@ const nameOf = (s: Source, month: string) => s.quarterly ?
     `${MONTHS[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
 
 const home = (s: Source) => `/pipermail/${s.list}/`;
+const shelf = (c: Collection) => `/collection/${c.id}/`;
 const monthPath = (s: Source, month: string) =>
     `${home(s)}${dirOf(s, month)}/thread.html`;
 /* A message whose page is not known goes by its place in the month. */
@@ -150,6 +158,7 @@ ol.found { list-style: decimal; padding-left: 2rem; }
 .when .out i { opacity: .3; }
 .lead, .small, .who { color: var(--muted); }
 .small { font-size: .92rem; }
+.links { display: flex; flex-wrap: wrap; gap: .2rem 1.5rem; }
 .lists { display: grid; gap: 0 1rem; margin: 1.5rem 0 .5rem; padding: 0;
   list-style: none;
   grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); }
@@ -254,13 +263,16 @@ or write to <a href="mailto:${CONTACT}">${CONTACT}</a>.</p>
 `;
 }
 
-const aboutOf = (s: Source) => s.about[0].toUpperCase() + s.about.slice(1);
+const aboutOf = (s: Source | Collection) =>
+    s.about[0].toUpperCase() + s.about.slice(1);
 
-/* Messages a year, as bars, and what they come to. */
-function bars(rows: MonthRow[], s: Source, now: number): string {
+/* Messages a year, of one list or of several, and what they come to. */
+function bars(held: Held[], now: number): string {
 	const years = new Map<string, number>();
-	for (const m of monthsOf(s, now))
-		years.set(m.slice(0, 4), 0);
+	for (const { s } of held)
+		for (const m of monthsOf(s, now))
+			years.set(m.slice(0, 4), 0);
+	const rows = held.flatMap((h) => h.rows);
 	for (const r of rows)
 		years.set(r.month.slice(0, 4),
 		    (years.get(r.month.slice(0, 4)) ?? 0) + r.messages);
@@ -278,23 +290,66 @@ function bars(rows: MonthRow[], s: Source, now: number): string {
 
 const total = (rows: MonthRow[]) => rows.reduce((n, r) => n + r.messages, 0);
 
+/* A list, with how many messages it has in each month. */
+interface Held {
+	s: Source;
+	rows: MonthRow[];
+}
+
+const holdings = (store: Store, lists: Source[]): Promise<Held[]> =>
+    Promise.all(lists.map(async (s) =>
+	({ s, rows: await store.months(s.list) })));
+
+/* The busiest few, by name, and how many more there are. */
+export function byline(held: Held[]): string {
+	const names = [...held].sort((x, y) => total(y.rows) - total(x.rows))
+	    .map((h) => h.s.list);
+	/* "And 1 other" would take as much room as its name. */
+	const few = names.length <= 4 ? names :
+	    [...names.slice(0, 3), `${names.length - 3} others`];
+	return few.length === 1 ? few[0] :
+	    `${few.slice(0, -1).join(", ")} and ${few.at(-1)}`;
+}
+
+const card = (to: string, name: string, about: string, held: Held[],
+    now: number) => `<li><a href="${to}"><b>${esc(name)}</b>` +
+    `<span class="about">${esc(about)}</span>${bars(held, now)}</a></li>`;
+
+/* The box to search in, all of it or one collection. */
+const box = (asks: boolean, c?: Collection) =>
+    `<form class="search" action="/search">
+<div class="ask">${input()}${buttons(asks)}</div>
+${c ? `<input type="hidden" name="within" value="${c.id}">\n` : ""}` +
+    `<p class="small links"><a href="/search${c ? `?within=${c.id}` : ""}">` +
+    `More ways to search</a>${c ? "" :
+    ` <a href="${TIEKE}">Search interface for agents</a>`}</p>
+</form>`;
+
 async function front(store: Store, now: number, asks: boolean):
     Promise<string> {
-	const all = await Promise.all(READING.map(async (s) =>
-	    ({ s, rows: await store.months(s.list) })));
+	const held = await holdings(store, READING);
 	return `<div class="hello"><img src="/antiquery.svg" width="132" height="132"
 alt="A seagull librarian with her arms full of books">
 <div><h1>Mailing lists</h1>
 <p class="lead">What the people who write and run DNS software have told each
 other.</p></div></div>
-<form class="search" action="/search">
-<div class="ask">${input()}${buttons(asks)}</div>
-<p class="small"><a href="/search">More ways to search</a></p>
-</form>
+${box(asks)}
 <ul class="lists">
-${all.map(({ s, rows }) => `<li><a href="${home(s)}"><b>${esc(s.list)}</b>` +
-	    `<span class="about">${esc(aboutOf(s))}</span>` +
-	    `${bars(rows, s, now)}</a></li>`).join("\n")}
+${SHOWN.map((c) => {
+		const its = held.filter((h) => h.s.collection === c.id);
+		return card(shelf(c), c.name, byline(its), its, now);
+	}).join("\n")}
+</ul>`;
+}
+
+async function collectionPage(store: Store, c: Collection, now: number,
+    asks: boolean): Promise<string> {
+	return `<h1>${esc(c.name)}</h1>
+<p class="lead">${esc(aboutOf(c))}.</p>
+${box(asks, c)}
+<ul class="lists">
+${(await holdings(store, listsIn(c))).map((h) =>
+	    card(home(h.s), h.s.list, aboutOf(h.s), [h], now)).join("\n")}
 </ul>`;
 }
 
@@ -325,7 +380,9 @@ async function listPage(store: Store, s: Source, now: number):
 	const waiting = all.filter((m) => !by.has(m)).length;
 	return `<h1>${esc(s.list)}</h1>
 <p class="lead">${esc(aboutOf(s))}. ` +
-	    `${plural(total(rows), "message")}.</p>
+	    `${plural(total(rows), "message")}, in the ` +
+	    `<a href="${shelf(collectionOf(s))}">` +
+	    `${esc(collectionOf(s).name)}</a> collection.</p>
 ${waiting > 2 ? `<p class="small">Still being copied: ${waiting} older ` +
 	    `${s.quarterly ? "quarters" : "months"} to come.</p>` : ""}
 <table class="years">
@@ -489,11 +546,15 @@ async function messagePage(store: Store, s: Source, m: Row):
 	const i = ms.findIndex((x) => x.id === m.id);
 	const link = (x: Brief | undefined, text: string) => x === undefined ?
 	    "<span></span>" : `<a href="${pathOf(s, x)}">${text}</a>`;
+	/* HyperKitty's own pages do not show addresses, so nor do these. */
+	const address = s.kind === "hyperkitty" || m.address === m.author ? "" :
+	    m.address;
+	const theirs = s.kind === "given" || m.page === null ? "" :
+	    ` (<a href="${esc(pageUrl(s, m.month, m.page))}">original</a>)`;
 	return `<h1>${subjectOf(m)}</h1>
 <p class="lead"><b>${esc(m.author)}</b>` +
-	    `${m.address === "" || m.address === m.author ? "" :
-	    ` (${esc(m.address)})`}<br>${full(m.sent)}, on ` +
-	    `<a href="${home(s)}">${esc(s.list)}</a></p>
+	    `${address === "" ? "" : ` (${esc(address)})`}<br>${full(m.sent)}, on ` +
+	    `<a href="${home(s)}">${esc(s.list)}</a>${theirs}</p>
 ${bodyHtml(m.body)}
 ${thread.length > 1 ? `<h2>The thread</h2>\n${outline(s, thread, m.id)}` : ""}
 <nav class="turn">${link(ms[i - 1], "← Earlier message")}` +
@@ -509,7 +570,11 @@ const extract = (x: string) => esc(x.replace(/\s+/g, " ").trim())
 interface Asked {
 	q: string;
 	by: string;
-	lists: string[];	/* none for all of them */
+	/* The one collection that it began from, if it did. */
+	within?: Collection;
+	/* Any of these, or of these lists; none for all there are. */
+	collections: string[];
+	lists: string[];
 	since?: number;		/* the first and last years */
 	until?: number;
 	subject: boolean;
@@ -524,12 +589,23 @@ function asked(p: URLSearchParams): Asked {
 	const turned = a !== undefined && b !== undefined && a > b;
 	const n = Number(p.get("skip") ?? "0");
 	const sort = p.get("sort");
-	const lists = READING.map((s) => s.list)
-	    .filter((l) => p.getAll("list").includes(l));
+	const picked = READING.filter((s) => p.getAll("list").includes(s.list));
+	/* A list chosen says which collection, if they are all in one. */
+	const within = SHOWN.find((c) => c.id === p.get("within")) ??
+	    (new Set(picked.map((s) => s.collection)).size === 1 ?
+	    collectionOf(picked[0]) : undefined);
+	const lists = picked.filter((s) => within === undefined ||
+	    s.collection === within.id).map((s) => s.list);
+	const all = within === undefined ? READING : listsIn(within);
+	const some = within !== undefined || lists.length > 0 ? [] :
+	    SHOWN.map((c) => c.id).filter((c) =>
+	    p.getAll("collection").includes(c));
 	return {
 		q: (p.get("q") ?? "").trim().slice(0, MAX_QUERY),
 		by: (p.get("by") ?? "").trim().slice(0, 100),
-		lists: lists.length === READING.length ? [] : lists,
+		within,
+		collections: some.length === SHOWN.length ? [] : some,
+		lists: lists.length === all.length ? [] : lists,
 		since: turned ? b : a, until: turned ? a : b,
 		subject: p.get("in") === "subject",
 		sort: sort === "newest" || sort === "oldest" ? sort : "relevance",
@@ -538,8 +614,11 @@ function asked(p: URLSearchParams): Asked {
 }
 
 /* The lists and the times that it is for. */
-const within = (a: Asked) => ({
-	lists: a.lists.length === 0 ? READING.map((s) => s.list) : a.lists,
+const scope = (a: Asked) => ({
+	lists: a.lists.length > 0 ? a.lists : READING.filter((s) =>
+	    a.within !== undefined ? s.collection === a.within.id :
+	    a.collections.length === 0 || a.collections.includes(s.collection))
+	    .map((s) => s.list),
 	since: a.since === undefined ? undefined : Date.UTC(a.since, 0) / 1000,
 	before: a.until === undefined ? undefined :
 	    Date.UTC(a.until + 1, 0) / 1000,
@@ -551,6 +630,10 @@ function searchPath(a: Asked, change: Partial<Asked> = {}): string {
 	const p = new URLSearchParams({ q: x.q });
 	if (x.by !== "")
 		p.set("by", x.by);
+	if (x.within !== undefined)
+		p.set("within", x.within.id);
+	for (const c of x.collections)
+		p.append("collection", c);
 	for (const l of x.lists)
 		p.append("list", l);
 	if (x.since !== undefined)
@@ -566,13 +649,31 @@ function searchPath(a: Asked, change: Partial<Asked> = {}): string {
 	return esc(`/search?${p.toString()}`);
 }
 
+const EVERYWHERE = { within: undefined, collections: [], lists: [] };
+
 const yearsHeld = (now: number) => {
 	const first = Math.min(...READING.map((s) => Number(s.first.slice(0, 4))));
 	const last = new Date(now).getUTCFullYear();
 	return Array.from({ length: last - first + 1 }, (_, i) => first + i);
 };
 
-/* The form, with how many each list has once something is asked for. */
+/*
+ * What can be ticked: a collection's lists if it began from one, and the
+ * collections if not. Lists from several can be chosen in an address alone,
+ * and then it is all the lists.
+ */
+function choices(a: Asked): { name: string; value: string; says: string;
+    on: boolean; lists: Source[] }[] {
+	if (a.within === undefined && a.lists.length === 0)
+		return SHOWN.map((c) => ({ name: "collection", value: c.id,
+		    says: c.name, on: a.collections.includes(c.id),
+		    lists: listsIn(c) }));
+	return (a.within === undefined ? READING : listsIn(a.within))
+	    .map((s) => ({ name: "list", value: s.list, says: s.list,
+	    on: a.lists.includes(s.list), lists: [s] }));
+}
+
+/* The form, with how many each choice has once something is asked for. */
 function searchForm(a: Asked, now: number, asks: boolean,
     counts?: Map<string, number>): string {
 	const option = (v: string, text: string, on: boolean) =>
@@ -595,14 +696,23 @@ ${years("until", "to", a.until)}
 	    `${option("newest", "newest first", a.sort === "newest")}` +
 	    `${option("oldest", "oldest first", a.sort === "oldest")}` +
 	    `</select></label></div>
-<div class="with">${READING.map((s) => `<label class="pick">` +
-	    `<input type="checkbox" name="list" value="${s.list}"` +
-	    `${a.lists.includes(s.list) ? " checked" : ""}> ${s.list}` +
-	    `${counts ? ` <span class="who">${fmt(counts.get(s.list) ?? 0)}` +
-	    "</span>" : ""}</label>`).join("\n")}</div>
-</form>
+${a.within ? `<input type="hidden" name="within" ` +
+	    `value="${a.within.id}">\n` : ""}` +
+	    `${a.within && listsIn(a.within).length === 1 ? "" :
+	    `<div class="with">${choices(a).map((c) => `<label class="pick">` +
+	    `<input type="checkbox" name="${c.name}" value="${c.value}"` +
+	    `${c.on ? " checked" : ""}> ${esc(c.says)}${counts ?
+	    ` <span class="who">${fmt(c.lists.reduce((n, s) =>
+	    n + (counts.get(s.list) ?? 0), 0))}</span>` : ""}</label>`)
+	    .join("\n")}</div>\n`}</form>
 `;
 }
+
+/* What is being searched, if it is not everything, and the way out. */
+const heading = (what: string, a: Asked) => `<h1>${what}</h1>
+${a.within ? `<p class="lead">In <a href="${shelf(a.within)}">` +
+    `${esc(a.within.name)}</a>. <a href="${searchPath(a, EVERYWHERE)}">Look ` +
+    "in every collection</a>.</p>\n" : ""}`;
 
 /* When what was found was written: a bar for each year, to narrow it to. */
 function when(a: Asked, now: number, byYear: Map<number, number>): string {
@@ -624,11 +734,11 @@ function when(a: Asked, now: number, byYear: Map<number, number>): string {
 async function searchPage(store: Store, p: URLSearchParams, now: number,
     asks: boolean): Promise<{ status: number; main: string }> {
 	const a = asked(p);
-	const h1 = "<h1>Search</h1>\n";
+	const h1 = heading("Search", a);
 	if (a.q === "" && a.by === "")
 		return { status: 200, main: `${h1}${searchForm(a, now, asks)}${TIPS}` };
 	const all = READING.map((s) => s.list);
-	const narrow = within(a);
+	const narrow = scope(a);
 	const run = async (any: boolean) => {
 		const match = matchFor(a.q === "" ? undefined : a.q,
 		    a.by === "" ? undefined : a.by,
@@ -669,7 +779,7 @@ async function searchPage(store: Store, p: URLSearchParams, now: number,
 	const chart = byYear.size === 0 ? "" : when(a, now, byYear);
 	if (r.found.length === 0)
 		return { status: 200, main: `${top}${chart}<p>Nothing found in ` +
-		    `these lists and years. <a href="${searchPath(a, { lists: [],
+		    `these lists and years. <a href="${searchPath(a, { ...EVERYWHERE,
 		    since: undefined, until: undefined })}">Look in all of them` +
 		    "</a>.</p>" };
 	const answers = await store.answers(r.found.map((m) => m.id));
@@ -719,7 +829,7 @@ export function answerHtml(text: string, read: Row[]): string {
 export async function askPage(p: URLSearchParams, store: Store, now: number,
     open: boolean, { ai, most }: Asking): Promise<Page> {
 	const a = asked(p);
-	const form = `<h1>Ask</h1>\n${searchForm(a, now, true)}`;
+	const form = `${heading("Ask", a)}${searchForm(a, now, true)}`;
 	const page = (status: number, main: string): Page => ({ status,
 	    html: shell(open, "Ask", form + main, undefined, false) });
 	const instead = `<a href="${searchPath(a)}">Search for it instead</a>.`;
@@ -730,7 +840,7 @@ export async function askPage(p: URLSearchParams, store: Store, now: number,
 		    `are more after midnight UTC. ${instead}</p>`);
 	let r;
 	try {
-		r = await ask(ai, store, a.q, { ...within(a),
+		r = await ask(ai, store, a.q, { ...scope(a),
 		    by: a.by === "" ? undefined : a.by });
 	} catch {
 		/* Not why: the reason could quote the question. */
@@ -774,6 +884,12 @@ export async function readingPage(url: URL, store: Store, now: number,
 		    asks);
 		return page("Search", r.main, undefined, r.status, false);
 	}
+	const c = /^\/collection\/([a-z-]{1,40})(\/?)$/.exec(path);
+	const shown = c === null ? undefined : SHOWN.find((x) => x.id === c[1]);
+	if (shown !== undefined)
+		return c![2] === "" ? { status: 301, html: "", to: shelf(shown) } :
+		    page(shown.name, await collectionPage(store, shown, now, asks),
+		    undefined, 200, false);
 	const at = /^\/pipermail\/([a-z0-9-]{1,40})(?:\/(.*))?$/.exec(path);
 	const s = at === null ? undefined :
 	    READING.find((x) => x.list === at[1]);
@@ -788,19 +904,20 @@ export async function readingPage(url: URL, store: Store, now: number,
 		return missing(s, "Attachments are not held here. The list's own " +
 		    `archive may still have <a href="${esc(s.base + rest)}">this ` +
 		    "one</a>.");
-	const f = /^([0-9]{4}[A-Za-z0-9-]{1,10})\/(?:(thread|date|subject|author|index)\.html|(n?)([0-9]{1,10})\.html)?$/
+	const f = /^([0-9]{4}[A-Za-z0-9-]{1,10})\/(?:(thread|date|subject|author|index)\.html|(?:n([0-9]{1,10})|([0-9]{1,10}|[A-Z2-7]{32}))\.html)?$/
 	    .exec(rest);
 	const month = f === null ? undefined :
 	    monthsOf(s, now).find((m) => dirOf(s, m) === f[1]);
 	if (f === null || month === undefined)
 		return missing(s);
-	if (f[4] === undefined) {
+	if (f[3] === undefined && f[4] === undefined) {
 		if (f[2] === undefined || f[2] === "index")
 			return { status: 301, html: "", to: monthPath(s, month) };
 		return page(`${s.list}, ${nameOf(s, month)}`,
 		    await monthPage(store, s, month, f[2], now), s);
 	}
-	const m = f[3] === "n" ? await store.bySeq(s.list, month, Number(f[4])) :
+	const m = f[3] !== undefined ?
+	    await store.bySeq(s.list, month, Number(f[3])) :
 	    await store.byPage(s.list, f[4]);
 	if (m === null || m.month !== month)
 		return missing(s, "That message is not held here.");

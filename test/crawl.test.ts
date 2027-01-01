@@ -75,6 +75,7 @@ test("two lists: one request a run between them", async () => {
 	const w = new World();
 	const s = archive();
 	const two = { number: 2, list: "two", about: "another list",
+	    collection: "operations",
 	    base: "https://lists.example.org/pipermail/two/", first: "2026-10" };
 	/* Only October has mail: one message, sent to both lists. */
 	for (const [f, body] of [["2026-October.txt.gz",
@@ -106,6 +107,7 @@ test("two servers: one in trouble does not stop the other", async () => {
 	const w = new World();
 	const s = archive();
 	const other = { number: 2, list: "two", about: "another list",
+	    collection: "operations",
 	    base: "https://lists.example.net/pipermail/two/", first: "2026-12" };
 	const f = async (url: string, init: RequestInit) =>
 	    url.startsWith(ORIGIN) ? s.fetch(url, init) :
@@ -224,6 +226,7 @@ test("a list filed by the quarter is asked for by it", async () => {
 	const w = new World();
 	const s = archive();
 	const q = { number: 2, list: "q", about: "by the quarter",
+	    collection: "operations",
 	    quarterly: true as const, first: "2026-04",
 	    base: "https://lists.example.org/pipermail/q/" };
 	const go = async (day: string) => {

@@ -68,8 +68,8 @@ Searches are answered from tīeke's own index and never reach the
 archive's server. The design and its reasons are in
 [docs/decisions/0002-design.md](docs/decisions/0002-design.md).
 
-People can read some of the archives, search them and ask them questions at
-[Antiquery](https://antiquery.org/), which is part of tīeke:
+People can read all of these but RIPE's, search them and ask them questions
+at [Antiquery](https://antiquery.org/), which is part of tīeke:
 [docs/decisions/0009-pages-for-reading.md](docs/decisions/0009-pages-for-reading.md).
 
 ## The crawler
@@ -88,7 +88,7 @@ an old one. To have one taken out sooner, ask as below;
 ## Using it
 
 Add `https://tieke.mcp.strandkip.nl/mcp` as a custom connector in your
-MCP client. In claude.ai that is under Settings, Connectors, Add custom
+MCP client. In Claude that is under Customize, Connectors, Add custom
 connector. There is no authentication.
 
 The limits, per client address, are 120 requests and 30 searches a

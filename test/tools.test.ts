@@ -24,7 +24,7 @@ import { test } from "node:test";
 import { filedUnder } from "../src/archive.ts";
 import { indexMonth, monthsOf } from "../src/crawl.ts";
 import { matchFor, terms } from "../src/query.ts";
-import { SOURCES } from "../src/sources.ts";
+import { COLLECTIONS, SOURCES } from "../src/sources.ts";
 import { InputError } from "../src/text.ts";
 import { lists, read, search } from "../src/tools.ts";
 import { at, DEC, indexOf, type Mail, mail, NOV, OCT, textOf, World } from
@@ -282,7 +282,11 @@ test("the lists are told apart, and their archives are ones we can read",
 	unique(SOURCES.map((s) => s.number));
 	unique(SOURCES.map((s) => s.list));
 	unique(SOURCES.map((s) => s.base));
+	unique(COLLECTIONS.map((c) => c.id));
+	for (const c of COLLECTIONS)
+		assert.ok(SOURCES.some((s) => s.collection === c.id), c.id);
 	for (const s of SOURCES) {
+		assert.ok(COLLECTIONS.some((c) => c.id === s.collection), s.list);
 		assert.match(s.list, /^[a-z0-9-]{1,40}$/);
 		assert.match(s.base, s.kind === "hyperkitty" ?
 		    /^https:\/\/[a-z.-]+\/(archives|hyperkitty)\/list\/[a-z0-9-]+@[a-z.-]+\/$/ :
