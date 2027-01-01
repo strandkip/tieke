@@ -955,11 +955,11 @@ async function searchPage(store: Store, p: URLSearchParams, now: number,
     asks: boolean): Promise<{ status: number; main: string }> {
 	const a = asked(p);
 	const h1 = heading("Search", a);
-	if (a.q === "" && a.by === "")
-		return { status: 200, main: `${h1}${searchForm(a, now, asks)}${TIPS}` };
 	if (a.nothing)
 		return { status: 400, main: `${h1}${searchForm(a, now, asks)}` +
 		    UNTICKED };
+	if (a.q === "" && a.by === "")
+		return { status: 200, main: `${h1}${searchForm(a, now, asks)}${TIPS}` };
 	const all = READING.map((s) => s.list);
 	const narrow = scope(a);
 	const run = async (any: boolean) => {

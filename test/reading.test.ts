@@ -198,9 +198,10 @@ test("collections", async () => {
 	assert.deepEqual(ticks((await search("&within=nlnet-labs&chosen=1" +
 	    "&list=ldns-users"))[1]), ["ldns-users"]);
 	assert.match(labs, /type="hidden" name="chosen" value="1"/);
-	for (const q of ["&chosen=1", "&chosen=1&collection=none",
-	    "&within=nlnet-labs&chosen=1"]) {
-		const r = await go(`/search?q=zone${q}`, e);
+	for (const q of ["q=zone&chosen=1", "q=zone&chosen=1&collection=none",
+	    "q=zone&within=nlnet-labs&chosen=1", "q=&by=anders&chosen=1",
+	    "q=&chosen=1"]) {
+		const r = await go(`/search?${q}`, e);
 		assert.equal(r.status, 400);
 		const p = await r.text();
 		assert.match(p, /Nothing is ticked/);
