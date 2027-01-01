@@ -125,7 +125,8 @@ input, select, button { font: inherit; font-size: 1rem; color: var(--text);
   background: var(--card); border: 1px solid var(--muted);
   border-radius: 8px; padding: .4rem .7rem; min-width: 0; }
 input { flex: 1; }
-button { background: var(--navy); color: #fff; border-color: var(--navy); }
+button { background: var(--bg); color: var(--heading); }
+.pressed { background: var(--navy); color: #fff; border-color: var(--navy); }
 .hello { display: flex; align-items: center; gap: 1.5rem;
   margin-top: 1.5rem; }
 .hello h1 { margin-top: 0; }
@@ -138,7 +139,6 @@ button { background: var(--navy); color: #fff; border-color: var(--navy); }
 .ask { flex-wrap: nowrap; gap: .5rem; }
 .ask input { font-size: 1.15rem; padding: .6rem .9rem; }
 .ask button { font-size: 1.05rem; padding: .6rem 1.2rem; }
-.ask .other { background: var(--bg); color: var(--heading); }
 .answer { border-left: 4px solid var(--coral); padding-left: 1.1rem; }
 .cite { font-size: .85rem; text-decoration: none; }
 ol.found { list-style: decimal; padding-left: 2rem; }
@@ -249,10 +249,14 @@ footer nav { display: flex; gap: 1.5rem; margin-bottom: .6rem; }
 const TIPS = `<p class="small">Put "quotation marks" round a phrase, a - before
 a word to leave out, and a * after the beginning of one.</p>`;
 
-/* The same words can be looked for, or put to the model. */
-const buttons = (asks: boolean) => `<button>Find</button>${asks ?
-    ` <button class="other" formaction="/ask" formmethod="post">Ask` +
-    "</button>" : ""}`;
+/*
+ * The same words can be looked for, or put to the model. The button that
+ * gave the page it is on stands out; before either is pressed, neither does.
+ */
+const buttons = (asks: boolean, pressed?: "find" | "ask") =>
+    `<button${pressed === "find" ? ' class="pressed"' : ""}>Find</button>` +
+    `${asks ? ` <button${pressed === "ask" ? ' class="pressed"' : ""} ` +
+    `formaction="/ask" formmethod="post">Ask</button>` : ""}`;
 
 const input = (q = "") => `<input type="search" name="q" ` +
     `value="${esc(q)}" maxlength="${MAX_QUERY}" aria-label="Words to find" ` +
@@ -891,7 +895,7 @@ function choices(a: Asked): { name: string; value: string; says: string;
 
 /* The form, with how many each choice has once something is asked for. */
 function searchForm(a: Asked, now: number, asks: boolean,
-    counts?: Map<string, number>): string {
+    pressed?: "find" | "ask", counts?: Map<string, number>): string {
 	const option = (v: string, text: string, on: boolean) =>
 	    `<option value="${v}"${on ? " selected" : ""}>${text}</option>`;
 	const years = (name: string, says: string, on?: number) =>
@@ -899,7 +903,7 @@ function searchForm(a: Asked, now: number, asks: boolean,
 	    on === undefined)}${yearsHeld(now).map((y) => option(String(y),
 	    String(y), y === on)).join("")}</select></label>`;
 	return `<form class="search" action="/search">
-<div class="ask">${input(a.q)}${buttons(asks)}</div>
+<div class="ask">${input(a.q)}${buttons(asks, pressed)}</div>
 <div class="with"><label>By <input name="by" value="${esc(a.by)}" ` +
 	    `maxlength="100" placeholder="anyone"></label>
 ${years("since", "From", a.since)}
@@ -956,8 +960,8 @@ async function searchPage(store: Store, p: URLSearchParams, now: number,
 	const a = asked(p);
 	const h1 = heading("Search", a);
 	if (a.nothing)
-		return { status: 400, main: `${h1}${searchForm(a, now, asks)}` +
-		    UNTICKED };
+		return { status: 400, main: `${h1}${searchForm(a, now, asks,
+		    "find")}${UNTICKED}` };
 	if (a.q === "" && a.by === "")
 		return { status: 200, main: `${h1}${searchForm(a, now, asks)}${TIPS}` };
 	const all = READING.map((s) => s.list);
@@ -985,8 +989,8 @@ async function searchPage(store: Store, p: URLSearchParams, now: number,
 	} catch (e) {
 		if (!(e instanceof InputError))
 			throw e;
-		return { status: 400, main: `${h1}${searchForm(a, now, asks)}<p>Give at ` +
-		    "least one word to find, and not too many.</p>" };
+		return { status: 400, main: `${h1}${searchForm(a, now, asks,
+		    "find")}<p>Give at ` + "least one word to find, and not too many.</p>" };
 	}
 	const byList = new Map<string, number>();
 	const byYear = new Map<number, number>();
@@ -996,7 +1000,7 @@ async function searchPage(store: Store, p: URLSearchParams, now: number,
 		if (narrow.lists.includes(list))
 			byYear.set(year, (byYear.get(year) ?? 0) + n);
 	}
-	const top = `${h1}${searchForm(a, now, asks, byList)}`;
+	const top = `${h1}${searchForm(a, now, asks, "find", byList)}`;
 	if (r.years.length === 0)
 		return { status: 200, main: `${top}<p>Nothing found.</p>${TIPS}` };
 	const chart = byYear.size === 0 ? "" : when(a, now, byYear);
@@ -1052,7 +1056,7 @@ export function answerHtml(text: string, read: Row[]): string {
 export async function askPage(p: URLSearchParams, store: Store, now: number,
     open: boolean, { ai, most }: Asking): Promise<Page> {
 	const a = asked(p);
-	const form = `${heading("Ask", a)}${searchForm(a, now, true)}`;
+	const form = `${heading("Ask", a)}${searchForm(a, now, true, "ask")}`;
 	const page = (status: number, main: string): Page => ({ status,
 	    html: shell(open, "Ask", form + main, undefined, false) });
 	const instead = `<a href="${searchPath(a)}">Search for it instead</a>.`;
