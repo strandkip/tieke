@@ -279,9 +279,9 @@ how to turn it away.</p>
 </ul>
 
 <h2 id="contact">Problems and suggestions</h2>
-<p>If it doesn't seem to work, if you have an idea, or if you want a
-message taken out of the copy here, open an <a href="${ISSUES}">issue</a>
-or a pull request on GitHub, or send e-mail to
+<p>If you find a problem, if you have a request or an idea or if you simply
+want to express yourself as an empowered individual with hopes and dreams, open
+an <a href="${ISSUES}">issue</a> or a pull request on GitHub, or send e-mail to
 <a href="mailto:${CONTACT}">${CONTACT}</a>.</p>
 
 <h2>Strandkip's MCP servers</h2>
