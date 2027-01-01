@@ -616,19 +616,25 @@ test("a question, answered from the messages", async () => {
 	const isc = await put_("q=transfers&within=isc", { ASKS_PER_DAY: "99" });
 	assert.match(isc.page, /do not seem to/);
 	assert.match(isc.page, /name="within" value="isc"/);
-	assert.match(isc.page, /<button>Find<[^]*<button class="pressed"[^>]*>Ask</);
-	const find = await (await go("/search?q=transfers", e)).text();
-	assert.match(find, /<button class="pressed">Find<[^]*<button formaction[^>]*>Ask</);
-	for (const path of ["/", "/collection/isc/", "/search",
-	    "/search?within=isc"]) {
-		const p = await (await go(path, e)).text();
-		assert.match(p, /<button>Find<[^]*<button formaction[^>]*>Ask</, path);
-	}
 	/* With nothing ticked nobody is asked, and it is not counted. */
 	const none = await put_("q=transfers&chosen=1", { ASKS_PER_DAY: "1" });
 	assert.equal(none.status, 400);
 	assert.match(none.page, /Nothing is ticked/);
 	assert.equal(heard.length, 0);
+	/* The button that gave a page is filled in on it, whatever it says. */
+	const ASKED = /<button>Find<[^]*<button class="pressed"[^>]*>Ask</;
+	const FOUND = /<button class="pressed">Find<[^]*<button formaction[^>]*>Ask</;
+	const NEITHER = /<button>Find<[^]*<button formaction[^>]*>Ask</;
+	const empty = await put_("q=");
+	assert.equal(empty.status, 400);
+	for (const r of [one, bad, late, isc, none, empty])
+		assert.match(r.page, ASKED, String(r.status));
+	for (const q of ["q=transfers", "q=zzzz", "q=transfers&chosen=1", "q=%3F",
+	    "q=", "q=&chosen=1&collection=isc"])
+		assert.match(await (await go(`/search?${q}`, e)).text(), FOUND, q);
+	for (const path of ["/", "/collection/isc/", "/search",
+	    "/search?within=isc"])
+		assert.match(await (await go(path, e)).text(), NEITHER, path);
 	/* Within the years asked for. */
 	answers = ["transfers"];
 	assert.match((await put_("q=transfers&since=2018",

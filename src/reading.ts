@@ -962,8 +962,10 @@ async function searchPage(store: Store, p: URLSearchParams, now: number,
 	if (a.nothing)
 		return { status: 400, main: `${h1}${searchForm(a, now, asks,
 		    "find")}${UNTICKED}` };
+	/* A link here names no words; Find sends them, even when there are none. */
 	if (a.q === "" && a.by === "")
-		return { status: 200, main: `${h1}${searchForm(a, now, asks)}${TIPS}` };
+		return { status: 200, main: `${h1}${searchForm(a, now, asks,
+		    p.has("q") ? "find" : undefined)}${TIPS}` };
 	const all = READING.map((s) => s.list);
 	const narrow = scope(a);
 	const run = async (any: boolean) => {
