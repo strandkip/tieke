@@ -87,7 +87,7 @@ test("what robots may read", async () => {
 test("shut until it is opened", async () => {
 	for (const shut of [undefined, "no", "true"]) {
 		const e = env({ READING_OPEN: shut });
-		for (const path of ["/", "/search?q=zone",
+		for (const path of ["/", "/contribute", "/search?q=zone",
 		    "/pipermail/nsd-users/2017-March/000100.html"]) {
 			const r = await go(path, e);
 			assert.equal(r.status, 403);
@@ -206,6 +206,17 @@ test("collections", async () => {
 		assert.equal((await go(path, e)).status, 404, path);
 	assert.equal((await go("/collection/isc", e)).headers.get("location"),
 	    "/collection/isc/");
+});
+
+test("a page for those who run lists", async () => {
+	const page = await text("/contribute");
+	assert.match(page, /<h1>Contribute a list</);
+	/* What is not built is not promised. */
+	assert.match(page, /have not built this\s+yet/);
+	assert.match(page, /href="https:\/\/tieke\.mcp\.strandkip\.nl\/crawler"/);
+	for (const path of ["/", "/search", "/collection/isc/",
+	    "/pipermail/nsd-users/", "/pipermail/namedroppers/"])
+		assert.match(await text(path), /href="\/contribute"/);
 });
 
 test("who is named on a card", () => {
