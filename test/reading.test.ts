@@ -181,7 +181,7 @@ test("collections", async () => {
 	assert.equal(labs.match(/type="checkbox" name="list"/g)?.length, 5);
 	assert.doesNotMatch(labs, /name="collection"/);
 	assert.match(labs, /q=zone&amp;within=nlnet-labs&amp;since=2017/);
-	assert.match(labs, /href="\/search\?q=zone">Look in every collection/);
+	assert.match(labs, /Search just the <a href="\/collection\/nlnet-labs\/">NLnet Labs<\/a> collection \(or <a href="\/search\?q=zone">search all collections<\/a>, instead\)/);
 	assert.equal((await search("&within=nlnet-labs&list=ldns-users"))[0], 1);
 	/* With one list, there is nothing to choose. */
 	assert.doesNotMatch((await search("&within=protocol-development"))[1],

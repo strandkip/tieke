@@ -953,9 +953,10 @@ const UNTICKED = "<p>Nothing is ticked, so there is nowhere to look. Tick at " +
 
 /* What is being searched, if it is not everything, and the way out. */
 const heading = (what: string, a: Asked) => `<h1>${what}</h1>
-${a.within ? `<p class="lead">In <a href="${shelf(a.within)}">` +
-    `${esc(a.within.name)}</a>. <a href="${searchPath(a, EVERYWHERE)}">Look ` +
-    "in every collection</a>.</p>\n" : ""}`;
+${a.within ? `<p class="lead">Search just the <a href="${shelf(a.within)}">` +
+    `${esc(a.within.name)}</a> collection (or <a href="` +
+    `${searchPath(a, EVERYWHERE)}">search all collections</a>, instead)</p>\n` :
+    ""}`;
 
 /* When what was found was written: a bar for each year, to narrow it to. */
 function when(a: Asked, now: number, byYear: Map<number, number>): string {
