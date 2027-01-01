@@ -20,6 +20,7 @@ why.
 | [0012](0012-namedroppers.md) | namedroppers, from mailbox files | Accepted |
 | [0013](0013-collections.md) | Collections, and more lists to read | Accepted |
 | [0014](0014-contributing-lists.md) | Contributing lists | Accepted |
+| [0015](0015-about-status-originals.md) | About and Status pages, and the originals | Accepted |
 
 A proposed decision is accepted when the maintainer merges the pull
 request that brings it.

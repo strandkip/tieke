@@ -174,7 +174,7 @@ ol.found { list-style: decimal; padding-left: 2rem; }
   color: var(--heading); }
 .lists svg { display: block; width: 100%; height: 46px; margin: .8rem 0 .3rem;
   fill: var(--heat); }
-.ways { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+.ways { grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); }
 .lists.ways li { display: block; background: var(--card);
   border-radius: 12px; border-top: 4px solid var(--coral);
   padding: 1rem 1.2rem; }
@@ -381,30 +381,40 @@ const ABOUT = `<h1>About Antiquery</h1>
 in one place, for people to read, search and ask questions of.</p>
 
 <h2>Why</h2>
-<p>Much of what is known about the DNS was never written up. It is in what
-people told each other on mailing lists, and the oldest message here is from
-1983. The archives are spread over many servers. Most of them have no search,
-and some are closing.</p>
+<p>Much of what is known about the DNS was never written down in documents.
+However, a lot of it exists in the form of an oral tradition, recorded in what
+people said and argued about over decades on mailing lists. The oldest message
+here is from 1983. Public archives of individual lists are spread over many
+servers, if they exist at all. Most of them have no search. When public
+archives disappear, the history and knowledge contained within them become more
+difficult to find.</p>
 
 <h2>How</h2>
 <ul class="gets">
 <li><b>We keep a copy.</b> <a href="${TIEKE}crawler">Our crawler</a> looks at
 each list's public archive once a day and fetches what is new. It makes at most
 one request a minute to each server, and does what robots.txt says. Some lists
-were given to us as files instead. <a href="/status">Status</a> says where each
-one came from.</li>
+were given to us in the form of files instead. <a href="/status">Status</a>
+says where each one came from.</li>
 <li><b>We make it easy to search.</b> Words that a message quotes from another
 are left out of the search, so what you find is what its author wrote.</li>
 <li><b>We send you to the source.</b> Every message that we fetched has a link
-to the list's own copy.</li>
-<li><b>An AI model answers questions,</b> using only messages that it is given
-from these lists, and says which. It can be wrong, so read them too.</li>
-<li><b>We do not keep what you look for,</b> or what you ask.</li>
+to the source archive's own copy, if there is one.</li>
+<li><b>An AI model answers questions,</b> using only messages from these lists,
+and says which. AI models can be wrong, so the source messages are always shown
+so you can definitely do your homework and not blindly believe the robot. Not
+that you would do that.</li>
+<li><b>We do not keep a record of what you look for,</b> or what you ask.</li>
 </ul>
 
 <h2>For agents</h2>
 <p>AI agents can search the same archives through <a href="${TIEKE}">tīeke</a>,
-which Antiquery is part of.</p>
+which Antiquery is part of. This is a remote MCP service that can be added to
+common agentic harnesses like Claude or Lumo as a connector. Using an MCP means
+the agent has more context about the information it finds, and it avoids
+frustrating circular loops of “the text was truncated” and “I will try again by
+reimplementing the HTTP protocol in a sandbox with marginal network
+access”.</p>
 
 <h2>Who</h2>
 <p>Antiquery is one of Joe Abley's <a href="https://github.com/strandkip">Strandkip</a>
@@ -416,38 +426,49 @@ name is from <i>antiquary</i>, someone who collects old things, and
 /* For those who run lists. It promises only what there is (0014). */
 const CONTRIBUTE = `<h1>Contribute a list</h1>
 <p class="lead">If you run a mailing list about the DNS, we would like to keep
-its archive here. It costs you nothing, and you can change your mind.</p>
+its archive here. It costs you nothing, your users get a nice search interface,
+the wisdom in your contributors' words will be preserved for posterity and you
+can change your mind at any time.</p>
 
 <h2>What you get</h2>
 <ul class="gets">
 <li>An archive that is easy to read, by month, by thread and by message.</li>
 <li>Search, and answers to questions, across your list and all the others.</li>
-<li>The same for AI agents, through <a href="${TIEKE}">tīeke</a>.</li>
+<li>The same for AI agents, through <a href="${TIEKE}">tīeke</a>. Agents are
+much more sensible when they have easy access to real source data.</li>
 <li>Somewhere for old links to go. Pages here have the same paths as
-Mailman 2's, so if yours is one of those and you retire it, one redirect keeps every link to a
-message working.</li>
+Mailman 2's, so if yours is one of those and you retire it, one redirect keeps
+every link to a message working.</li>
 </ul>
 
 <h2>How to do it</h2>
 <ol class="lists ways">
-<li><b>Point us at it</b>
-<span>Tell us where the public archive is, and we fetch it ourselves, then look
-for news once a day. We can read Mailman's archives, 2 and 3. <a href="${TIEKE}crawler">Our crawler</a> makes at most one
-request a minute, and does what robots.txt says.</span></li>
+<li><b>Point us at your existing public archive</b>
+<span>Tell us where the public archive is, and we will fetch it once and start
+looking for updates once per day. We can read Mailman's archives, 2 and 3. We
+can learn to read other archives. <a href="${TIEKE}crawler">Our crawler</a>
+makes at most one request a minute, and obeys whatever it finds in
+robots.txt.</span></li>
 <li><b>Send us the files</b>
-<span>If you have the list's mailbox files, they make a better archive than we
-can fetch, and the list need not have one any more. That is how
-<a href="/pipermail/namedroppers/">namedroppers</a> got here.</span></li>
-<li><b>Send us each message</b>
-<span>Your server would pass on each post as it came. We have not built this
-yet, and would do it with the first list that wants it. Tell us what software
-you use.</span></li>
+<span>If you have raw messages in pretty much any format, they make a better
+archive than we can fetch through crawling. This is how lists that have no
+remaining public archive got here, like
+<a href="/pipermail/namedroppers/">namedroppers</a>.</span></li>
+<li><b>Send us each message through an authenticated API</b>
+<span>Your server passes on each post as it comes, and we worry about the
+indexing and deduplication. We have not built this yet, but we would do it for
+the first list that wants it. Tell us what software you use.</span></li>
+<li><b>Let us know if you ever need to remove a message or a whole list</b>
+<span>From time to time messages need to be removed from mailing lists for one
+reason or another. That is no problem. We might even make an API or an admin
+interface for it if we get asked more than twice.</span></li>
 </ol>
 
 <h2>Get in touch</h2>
 <p>Write to <a href="mailto:${CONTACT}">${CONTACT}</a>, or open an
 <a href="${ISSUES}">issue</a>. If your list is here already and you would rather
-it were not, say so in the same way, and we will take it down.</p>`;
+it were not, sorry! Perhaps we misunderstood. Tell us and we will take it
+down.</p>`;
 
 const date = (ms: number) => {
 	const d = new Date(ms);

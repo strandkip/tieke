@@ -213,7 +213,7 @@ test("a page for those who run lists", async () => {
 	const page = await text("/contribute");
 	assert.match(page, /<h1>Contribute a list</);
 	/* What is not built is not promised. */
-	assert.match(page, /have not built this\s+yet/);
+	assert.match(page, /have\s+not\s+built\s+this\s+yet/);
 	assert.match(page, /href="https:\/\/tieke\.mcp\.strandkip\.nl\/crawler"/);
 	for (const path of ["/", "/search", "/collection/isc/",
 	    "/pipermail/nsd-users/", "/pipermail/namedroppers/"])
@@ -294,6 +294,17 @@ test("when something new last arrived", async () => {
 	    failures: 1, why: "" });
 	assert.deepEqual([...await x.store.paused(now)], ["https://a.example"]);
 	assert.equal((await x.store.paused(now + 1)).size, 0);
+	/* The page knows whose server that is, and says so of its lists. */
+	const y = new World();
+	for (let i = 0; i < 260; i++)
+		await y.store.unusable("dns-operations", `x${i}`, "", now);
+	const status = async () => (await (await go("/status",
+	    env({ DB: y.db, ARCHIVE: y.bucket }))).text()).split("<tr>")
+	    .find((r) => r.includes('href="/pipermail/dns-operations/"'))!;
+	assert.match(await status(), /Up to date<small>checked 10 Dec 2026, 12:00</);
+	await y.store.setPause("https://lists.dns-oarc.net",
+	    { until: now + 1, failures: 1, why: "" });
+	assert.match(await status(), /class="bad">Waiting for its server/);
 });
 
 test("who is named on a card", () => {
