@@ -618,6 +618,7 @@ test("a question, answered from the messages", async () => {
 	const isc = await put_("q=transfers&within=isc", { ASKS_PER_DAY: "99" });
 	assert.match(isc.page, /do not seem to/);
 	assert.match(isc.page, /name="within" value="isc"/);
+	assert.match(isc.page, /Search just the <a href="\/collection\/isc\/">ISC<\/a> collection \(or <a href="\/search\?q=transfers">search all collections</);
 	/* With nothing ticked nobody is asked, and it is not counted. */
 	const none = await put_("q=transfers&chosen=1", { ASKS_PER_DAY: "1" });
 	assert.equal(none.status, 400);
