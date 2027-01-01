@@ -181,7 +181,7 @@ test("collections", async () => {
 	assert.equal(labs.match(/type="checkbox" name="list"/g)?.length, 5);
 	assert.doesNotMatch(labs, /name="collection"/);
 	assert.match(labs, /q=zone&amp;within=nlnet-labs&amp;since=2017/);
-	assert.match(labs, /href="\/search\?q=zone">Look in every collection/);
+	assert.match(labs, /Search just the <a href="\/collection\/nlnet-labs\/">NLnet Labs<\/a> collection \(or <a href="\/search\?q=zone">search all collections<\/a>, instead\)/);
 	assert.equal((await search("&within=nlnet-labs&list=ldns-users"))[0], 1);
 	/* With one list, there is nothing to choose. */
 	assert.doesNotMatch((await search("&within=protocol-development"))[1],
@@ -618,6 +618,7 @@ test("a question, answered from the messages", async () => {
 	const isc = await put_("q=transfers&within=isc", { ASKS_PER_DAY: "99" });
 	assert.match(isc.page, /do not seem to/);
 	assert.match(isc.page, /name="within" value="isc"/);
+	assert.match(isc.page, /Search just the <a href="\/collection\/isc\/">ISC<\/a> collection \(or <a href="\/search\?q=transfers">search all collections</);
 	/* With nothing ticked nobody is asked, and it is not counted. */
 	const none = await put_("q=transfers&chosen=1", { ASKS_PER_DAY: "1" });
 	assert.equal(none.status, 400);
