@@ -25,6 +25,10 @@ A search from the front page looks in everything, and can be narrowed to some
 collections. One from a collection's page looks in that collection, and can
 be narrowed to some of its lists. Questions follow the same rule.
 
+What is ticked is where it looks (Joe). The boxes are all ticked to begin with,
+and with none ticked the page says so, and neither searches nor asks. They
+were once all clear to begin with, which meant everywhere, and misled.
+
 Protocol Development is not called "IETF": lists from elsewhere belong in it
 too (Joe).
 
@@ -59,3 +63,6 @@ every page explains, and taking a list down is one line in `src/sources.ts`.
   offering collections. If an address has both, `within` is what counts, and
   one that names no collection shown is ignored. Addresses from before, with `list=` alone, still
   work.
+- An address that names no collection or list looks everywhere, as the front
+  page's search does. The form adds `chosen=1`, since a browser sends nothing
+  for a box that is clear.

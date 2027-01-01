@@ -186,6 +186,28 @@ test("collections", async () => {
 	/* With one list, there is nothing to choose. */
 	assert.doesNotMatch((await search("&within=protocol-development"))[1],
 	    /checkbox/);
+	/* A tick is where it looks: all, those chosen, or nowhere. */
+	const ticks = (p: string) => [
+	    ...p.matchAll(/type="checkbox"[^>]* value="([a-z0-9-]+)" checked/g)]
+	    .map((m) => m[1]);
+	assert.equal(ticks((await search(""))[1]).length, COLLECTIONS.length);
+	assert.equal(ticks(await get("/search")).length, COLLECTIONS.length);
+	assert.equal(ticks(labs).length, 5);
+	assert.deepEqual(ticks((await search("&chosen=1&collection=isc"))[1]),
+	    ["isc"]);
+	assert.deepEqual(ticks((await search("&within=nlnet-labs&chosen=1" +
+	    "&list=ldns-users"))[1]), ["ldns-users"]);
+	assert.match(labs, /type="hidden" name="chosen" value="1"/);
+	for (const q of ["&chosen=1", "&chosen=1&collection=none",
+	    "&within=nlnet-labs&chosen=1"]) {
+		const r = await go(`/search?q=zone${q}`, e);
+		assert.equal(r.status, 400);
+		const p = await r.text();
+		assert.match(p, /Nothing is ticked/);
+		assert.deepEqual(ticks(p), []);
+		assert.match(p, /type="checkbox"/);
+		assert.doesNotMatch(p, /class="found"/);
+	}
 	/* One from elsewhere is not in it. */
 	assert.equal((await search("&within=nlnet-labs&list=bind-users"))[0], 3);
 	/* Lists from two collections, as an older address may have. */
@@ -593,6 +615,11 @@ test("a question, answered from the messages", async () => {
 	const isc = await put_("q=transfers&within=isc", { ASKS_PER_DAY: "99" });
 	assert.match(isc.page, /do not seem to/);
 	assert.match(isc.page, /name="within" value="isc"/);
+	/* With nothing ticked nobody is asked, and it is not counted. */
+	const none = await put_("q=transfers&chosen=1", { ASKS_PER_DAY: "1" });
+	assert.equal(none.status, 400);
+	assert.match(none.page, /Nothing is ticked/);
+	assert.equal(heard.length, 0);
 	/* Within the years asked for. */
 	answers = ["transfers"];
 	assert.match((await put_("q=transfers&since=2018",

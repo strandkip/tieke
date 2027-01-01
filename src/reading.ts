@@ -784,6 +784,8 @@ interface Asked {
 	/* Any of these, or of these lists; none for all there are. */
 	collections: string[];
 	lists: string[];
+	/* The form was sent with every box unticked, so there is no more. */
+	nothing: boolean;
 	since?: number;		/* the first and last years */
 	until?: number;
 	subject: boolean;
@@ -815,6 +817,8 @@ function asked(p: URLSearchParams): Asked {
 		within,
 		collections: some.length === SHOWN.length ? [] : some,
 		lists: lists.length === all.length ? [] : lists,
+		/* Only the form says `chosen`. Other addresses need not choose. */
+		nothing: p.has("chosen") && some.length + lists.length === 0,
 		since: turned ? b : a, until: turned ? a : b,
 		subject: p.get("in") === "subject",
 		sort: sort === "newest" || sort === "oldest" ? sort : "relevance",
@@ -873,13 +877,16 @@ const yearsHeld = (now: number) => {
  */
 function choices(a: Asked): { name: string; value: string; says: string;
     on: boolean; lists: Source[] }[] {
+	/* None named is all of them, and they are shown so. */
+	const on = (some: string[], x: string) => !a.nothing &&
+	    (some.length === 0 || some.includes(x));
 	if (a.within === undefined && a.lists.length === 0)
 		return SHOWN.map((c) => ({ name: "collection", value: c.id,
-		    says: c.name, on: a.collections.includes(c.id),
+		    says: c.name, on: on(a.collections, c.id),
 		    lists: listsIn(c) }));
 	return (a.within === undefined ? READING : listsIn(a.within))
 	    .map((s) => ({ name: "list", value: s.list, says: s.list,
-	    on: a.lists.includes(s.list), lists: [s] }));
+	    on: on(a.lists, s.list), lists: [s] }));
 }
 
 /* The form, with how many each choice has once something is asked for. */
@@ -908,7 +915,8 @@ ${years("until", "to", a.until)}
 ${a.within ? `<input type="hidden" name="within" ` +
 	    `value="${a.within.id}">\n` : ""}` +
 	    `${a.within && listsIn(a.within).length === 1 ? "" :
-	    `<div class="with">${choices(a).map((c) => `<label class="pick">` +
+	    `<div class="with"><input type="hidden" name="chosen" value="1">` +
+	    `Look in\n${choices(a).map((c) => `<label class="pick">` +
 	    `<input type="checkbox" name="${c.name}" value="${c.value}"` +
 	    `${c.on ? " checked" : ""}> ${esc(c.says)}${counts ?
 	    ` <span class="who">${fmt(c.lists.reduce((n, s) =>
@@ -916,6 +924,9 @@ ${a.within ? `<input type="hidden" name="within" ` +
 	    .join("\n")}</div>\n`}</form>
 `;
 }
+
+const UNTICKED = "<p>Nothing is ticked, so there is nowhere to look. Tick at " +
+    "least one.</p>";
 
 /* What is being searched, if it is not everything, and the way out. */
 const heading = (what: string, a: Asked) => `<h1>${what}</h1>
@@ -946,6 +957,9 @@ async function searchPage(store: Store, p: URLSearchParams, now: number,
 	const h1 = heading("Search", a);
 	if (a.q === "" && a.by === "")
 		return { status: 200, main: `${h1}${searchForm(a, now, asks)}${TIPS}` };
+	if (a.nothing)
+		return { status: 400, main: `${h1}${searchForm(a, now, asks)}` +
+		    UNTICKED };
 	const all = READING.map((s) => s.list);
 	const narrow = scope(a);
 	const run = async (any: boolean) => {
@@ -1044,6 +1058,8 @@ export async function askPage(p: URLSearchParams, store: Store, now: number,
 	const instead = `<a href="${searchPath(a)}">Search for it instead</a>.`;
 	if (!/[\p{L}\p{N}]/u.test(a.q))
 		return page(400, "<p>Type a question first.</p>");
+	if (a.nothing)
+		return page(400, UNTICKED);
 	if (!await store.takeAsk(new Date(now).toISOString().slice(0, 10), most))
 		return page(429, "<p>That is all the questions for today. There " +
 		    `are more after midnight UTC. ${instead}</p>`);
