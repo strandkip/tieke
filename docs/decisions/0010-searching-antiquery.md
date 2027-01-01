@@ -19,7 +19,9 @@ When no message in any list has every word, it gives those that have some of
 them, best first, and says so. People type questions, and a question's words
 are seldom all in one message.
 
-The front page has the box alone, and a link to the rest.
+The front page has the box alone, and a link to the rest. Since
+[0013](0013-collections.md), a search from there is narrowed by collection,
+and one from a collection by list.
 
 Antiquery has a gull of its own, a librarian, as its icon and on its front
 page.

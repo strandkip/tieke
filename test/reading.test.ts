@@ -25,10 +25,10 @@ import { test } from "node:test";
 import { gzipSync } from "node:zlib";
 import { type Env, handleRequest } from "../src/app.ts";
 import { indexMonth } from "../src/crawl.ts";
-import { bodyHtml, threads, untagged } from "../src/reading.ts";
-import { SOURCES, sourceOf } from "../src/sources.ts";
-import type { Reply } from "../src/store.ts";
-import { at, indexOf, mail, type Mail, textOf, World } from "./world.ts";
+import { bodyHtml, byline, threads, untagged } from "../src/reading.ts";
+import { COLLECTIONS, SOURCES, sourceOf } from "../src/sources.ts";
+import type { MonthRow, Reply } from "../src/store.ts";
+import { at, exportOf, indexOf, mail, type Mail, textOf, World } from "./world.ts";
 
 const now = at("2026-12-10 12:00");
 const HOST = "lists.example";
@@ -57,7 +57,14 @@ const w = new World();
 await put(w, "nsd-users", "2017-03", MARCH);
 await put(w, "nsd-users", "2017-05", [mail("Cy Clone", "2017-05-01 10:00:00",
     "zonefile", "d@example.org", "transfers")], []);
-await put(w, "bind-users", "2017-03", [mail("Di Dove", "2017-03-01 10:00:00",
+/* RIPE's list is held, but is not to be read here. */
+async function export_(w: World, list: string, month: string, ms: Mail[]):
+    Promise<void> {
+	await w.store.putText(list, month, new Uint8Array(gzipSync(exportOf(ms))),
+	    { checked: now, modified: null, etag: null });
+	await indexMonth(w.store, sourceOf(list)!, month);
+}
+await export_(w, "dns-wg", "2017-03", [mail("Di Dove", "2017-03-01 10:00:00",
     "transfers", "e@example.org", "Not for reading here.")]);
 
 const env = (more: Partial<Env> = {}): Env => ({ DB: w.db,
@@ -112,17 +119,132 @@ test("only the lists that may be read here", async () => {
 	for (const s of SOURCES) {
 		const status = (await go(`/pipermail/${s.list}/`)).status;
 		assert.equal(status, s.reading ? 200 : 404, s.list);
-		assert.equal(front.includes(`/pipermail/${s.list}/`),
-		    s.reading === true);
+		assert.equal(s.reading === true, s.list !== "dns-wg");
 	}
-	assert.equal((await go("/pipermail/bind-users/2017-March/000100.html"))
-	    .status, 404);
+	assert.doesNotMatch(front, /dns-wg/);
+	assert.doesNotMatch(await text("/collection/operations/"), /dns-wg/);
+	assert.equal((await go("/pipermail/dns-wg/2017-March/n1.html")).status,
+	    404);
 	/* Nor does a search find what is in the others, asked for or not. */
-	for (const list of ["", "&list=bind-users", "&list=nsd-users"]) {
+	for (const list of ["", "&list=dns-wg", "&list=nsd-users"]) {
 		const found = await text(`/search?q=transfers${list}`);
 		assert.match(found, /3 messages/);
 		assert.doesNotMatch(found, /Di Dove|Not for reading/);
 	}
+	const found = await text(
+	    "/search?q=transfers&within=operations&list=dns-wg");
+	assert.match(found, /Nothing found in these/);
+	assert.doesNotMatch(found, /dns-wg/);
+});
+
+test("collections", async () => {
+	const x = new World();
+	const e = env({ DB: x.db, ARCHIVE: x.bucket });
+	const get = async (path: string) => (await go(path, e)).text();
+	const one = (n: string) => [mail("Ana Anders", "2017-03-05 09:00:00",
+	    `keys ${n}`, `${n}@example.org`, "zone")];
+	await put(x, "nsd-users", "2017-03", [...one("a"), ...one("b")]);
+	await put(x, "ldns-users", "2018-03", one("c"));
+	await put(x, "bind-users", "2017-03", one("d"));
+	await export_(x, "knot-dns-users", "2017-03", one("f"));
+	/* A card each, that adds up its lists, and names the busiest. */
+	const front = await get("/");
+	const cards = front.split("<li>").slice(1);
+	assert.equal(cards.length, COLLECTIONS.length);
+	const card = cards.find((c) => c.includes('href="/collection/nlnet-labs/"'))!;
+	assert.match(card, /nsd-users, ldns-users, unbound-users and 2 others</);
+	assert.match(card, /2003 to 2026, 3 messages</);
+	assert.match(front, /href="\/search">More ways/);
+	assert.match(front, /href="https:\/\/tieke\.mcp\.strandkip\.nl\/">Search interface for agents/);
+	assert.doesNotMatch(front, /\/pipermail\//);
+	/* Its page has its lists, and searches them alone. */
+	const page = await get("/collection/nlnet-labs/");
+	assert.equal(page.match(/href="\/pipermail\//g)?.length, 5);
+	assert.match(page, /name="within" value="nlnet-labs"/);
+	assert.match(page, /href="\/search\?within=nlnet-labs">More ways/);
+	assert.match(await get("/pipermail/nsd-users/"),
+	    /<a href="\/collection\/nlnet-labs\/">NLnet Labs</);
+	const search = async (q: string) => {
+		const p = await get(`/search?q=zone${q}`);
+		return [Number(/>([0-9]+) messages?[,<]/.exec(p)?.[1] ?? 0), p] as
+		    const;
+	};
+	assert.equal((await search(""))[0], 5);
+	assert.equal((await search("&collection=isc"))[0], 1);
+	assert.equal((await search("&collection=isc&collection=cz-nic"))[0], 2);
+	assert.equal((await search("&collection=none"))[0], 5);
+	assert.equal((await search("&within=none"))[0], 5);
+	const [n, labs] = await search("&within=nlnet-labs");
+	assert.equal(n, 3);
+	/* Its lists can be chosen, and the other collections cannot. */
+	assert.equal(labs.match(/type="checkbox" name="list"/g)?.length, 5);
+	assert.doesNotMatch(labs, /name="collection"/);
+	assert.match(labs, /q=zone&amp;within=nlnet-labs&amp;since=2017/);
+	assert.match(labs, /href="\/search\?q=zone">Look in every collection/);
+	assert.equal((await search("&within=nlnet-labs&list=ldns-users"))[0], 1);
+	/* With one list, there is nothing to choose. */
+	assert.doesNotMatch((await search("&within=protocol-development"))[1],
+	    /checkbox/);
+	/* One from elsewhere is not in it. */
+	assert.equal((await search("&within=nlnet-labs&list=bind-users"))[0], 3);
+	/* Lists from two collections, as an older address may have. */
+	const [both, older] = await search("&list=bind-users&list=ldns-users");
+	assert.equal(both, 2);
+	assert.match(older, /value="bind-users" checked/);
+	assert.match(older, /value="ldns-users" checked/);
+	/* Paging, and a year, keep to the collections chosen. */
+	assert.match((await search("&collection=isc"))[1],
+	    /q=zone&amp;collection=isc&amp;since=2017/);
+	assert.equal((await search("&collection=nlnet-labs&since=2017"))[0], 3);
+	assert.equal((await search("&collection=nlnet-labs&since=2018"))[0], 0);
+	/* One begun from a collection stays in it, whatever else is asked. */
+	assert.equal((await search("&within=nlnet-labs&collection=isc"))[0], 3);
+	/* One that is not there is as if it were not said. */
+	assert.doesNotMatch((await search("&within=none"))[1], /name="within"/);
+	for (const path of ["/collection/", "/collection/none/",
+	    "/collection/isc/x"])
+		assert.equal((await go(path, e)).status, 404, path);
+	assert.equal((await go("/collection/isc", e)).headers.get("location"),
+	    "/collection/isc/");
+});
+
+test("who is named on a card", () => {
+	const held = (n: number) => SOURCES.slice(0, n).map((s, i) =>
+	    ({ s, rows: [{ month: "2017-03", messages: i }] as MonthRow[] }));
+	assert.equal(byline(held(1)), "dns-operations");
+	assert.equal(byline(held(2)), "as112-ops and dns-operations");
+	assert.equal(byline(held(4)),
+	    "unbound-users, bind-users, as112-ops and dns-operations");
+	assert.equal(byline(held(5)),
+	    "nsd-users, unbound-users, bind-users and 2 others");
+});
+
+test("a message from Mailman 3, and one from a quarter", async () => {
+	const x = new World();
+	const e = env({ DB: x.db, ARCHIVE: x.bucket });
+	await export_(x, "knot-dns-users", "2017-03", [mail("Ana Anders",
+	    "2017-03-05 09:00:00", "keys", "12345", "zone")]);
+	const month = await (await go(
+	    "/pipermail/knot-dns-users/2017-March/thread.html", e)).text();
+	const path = "/pipermail/knot-dns-users/2017-March/" +
+	    "RSZCG7IGPHFIRW3EMTVMMDNJMNCVCOLE.html";
+	assert.ok(month.includes(`href="${path}"`));
+	const m = await go(path, e);
+	assert.equal(m.status, 200);
+	const page = await m.text();
+	assert.ok(page.includes("href=\"https://lists.nic.cz/hyperkitty/list/" +
+	    "knot-dns-users@lists.nic.cz/message/" +
+	    "RSZCG7IGPHFIRW3EMTVMMDNJMNCVCOLE/\">original</a>"));
+	/* Its own archive's pages do not show an address. */
+	assert.doesNotMatch(page, /someone at example/);
+	await put(x, "dnsmasq-discuss", "2017-01", [mail("Ana Anders",
+	    "2017-03-05 09:00:00", "leases", "a@example.org", "zone")]);
+	assert.match(await (await go("/pipermail/dnsmasq-discuss/", e)).text(),
+	    /January to March 2017: 1 message"/);
+	const q = await go("/pipermail/dnsmasq-discuss/2017q1/000100.html", e);
+	assert.equal(q.status, 200);
+	assert.match(await q.text(),
+	    /dnsmasq-discuss\/2017q1\/000100\.html">original/);
 });
 
 test("a list, a month and a message", async () => {
@@ -217,12 +339,15 @@ test("a search, narrowed", async () => {
 	await put(x, "ldns-users", "2017-12", [
 	    mail("Cy Clone", "2017-12-31 23:59:59", "drill", "l@example.org",
 	    "zone transfers with drill")]);
-	await put(x, "bind-users", "2017-03", [mail("Di Dove",
+	await export_(x, "dns-wg", "2017-03", [mail("Di Dove",
 	    "2017-03-01 10:00:00", "transfers", "m@example.org", "Not here.")]);
 	const all = await find("q=transfers");
 	assert.equal(count(all), 4);
 	/* How many there are in each list and year, whatever is chosen. */
-	for (const page of [all, await find("q=transfers&list=nsd-users")]) {
+	assert.match(all, /value="nlnet-labs"[^>]*> NLnet Labs <span class="who">4</);
+	assert.match(all, /value="isc"[^>]*> ISC <span class="who">0</);
+	for (const page of [await find("q=transfers&within=nlnet-labs"),
+	    await find("q=transfers&list=nsd-users")]) {
 		assert.match(page, /value="nsd-users"[^>]*> nsd-users <span class="who">3</);
 		assert.match(page, /value="ldns-users"[^>]*> ldns-users <span class="who">1</);
 	}
@@ -231,7 +356,7 @@ test("a search, narrowed", async () => {
 	assert.match(await find("q=transfers&list=nsd-users"),
 	    /aria-label="2017: 2 messages"/);
 	assert.match(all, /Most from <a href="[^"]*by=Ana\+Anders">Ana Anders<\/a> 2/);
-	assert.doesNotMatch(all, /Di Dove|bind-users/);
+	assert.doesNotMatch(all, /Di Dove|dns-wg/);
 	assert.match(all, /nsd-users, 1 answer</);
 	/* A year begins and ends on the second. */
 	assert.equal(count(await find("q=transfers&since=2017&until=2017")), 3);
@@ -241,7 +366,7 @@ test("a search, narrowed", async () => {
 	assert.equal(count(await find("q=transfers&since=2018&until=2017")), 4);
 	assert.equal(count(await find(
 	    "q=transfers&list=ldns-users&list=nsd-users&until=2017")), 3);
-	assert.equal(count(await find("q=transfers&list=bind-users")), 4);
+	assert.equal(count(await find("q=transfers&list=dns-wg")), 4);
 	assert.equal(count(await find("q=&by=anders")), 2);
 	assert.equal(count(await find("q=transfers&by=clone")), 1);
 	assert.equal(count(await find("q=transfers&in=subject")), 2);
@@ -267,6 +392,12 @@ test("a search with more than one page", async () => {
 	    `p${i}@example.org`, "zone")));
 	const first = await (await go("/search?q=zone&sort=oldest", e)).text();
 	assert.match(first, /25 messages, 1 to 20/);
+	for (const q of ["collection=nlnet-labs", "within=nlnet-labs"]) {
+		const p = await (await go(`/search?q=zone&${q}`, e)).text();
+		const to = /<a href="([^"]*)">More/.exec(p)![1].replace(/&amp;/g, "&");
+		assert.ok(to.includes(q));
+		assert.match(await (await go(to, e)).text(), /25 messages, 21 to 25/);
+	}
 	const more = /<a href="([^"]*)">More/.exec(first)![1]
 	    .replace(/&amp;/g, "&");
 	const second = await (await go(more, e)).text();
@@ -291,7 +422,7 @@ const form = (q: string, headers = {}) => ({ method: "POST", body: q,
 test("a question, answered from the messages", async () => {
 	const x = new World();
 	await put(x, "nsd-users", "2017-03", MARCH);
-	await put(x, "bind-users", "2017-03", [mail("Di Dove",
+	await export_(x, "dns-wg", "2017-03", [mail("Di Dove",
 	    "2017-03-01 10:00:00", "transfers", "m@example.org", "Not here.")]);
 	const heard: string[] = [];
 	let answers: string[] = [];
@@ -349,6 +480,11 @@ test("a question, answered from the messages", async () => {
 	assert.equal(heard.length, 0);
 	assert.equal(await x.store.takeAsk("2026-12-11", 1), true);
 	assert.equal(await x.store.takeAsk("2026-12-11", 1), false);
+	/* Within the collection asked from, which the page keeps to. */
+	answers = ["transfers"];
+	const isc = await put_("q=transfers&within=isc", { ASKS_PER_DAY: "99" });
+	assert.match(isc.page, /do not seem to/);
+	assert.match(isc.page, /name="within" value="isc"/);
 	/* Within the years asked for. */
 	answers = ["transfers"];
 	assert.match((await put_("q=transfers&since=2018",

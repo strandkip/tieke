@@ -28,6 +28,10 @@ NLnet Labs was happy with it, and Joe said to go ahead before all of its
 lists had been copied. tīeke's page links to them. Only searches are closed
 to robots, which could otherwise follow them for ever.
 
+On 1 January 2027 Joe opened the other lists too, without asking their
+owners first, and put the lists into collections
+([0013](0013-collections.md)).
+
 ## Reason
 
 NLnet Labs has moved its lists to a forum and

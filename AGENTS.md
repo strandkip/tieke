@@ -19,7 +19,8 @@ more than its speed.
   off, and indexing from R2. `src/robots.ts`: RFC 9309.
 - `src/pipermail.ts`: Mailman 2's monthly text files and date indexes to
   messages with page numbers, and `ownWords`, a message without what it
-  quotes. `src/sources.ts`: the lists.
+  quotes. `src/sources.ts`: the lists
+  and the collections they are in (decision 0013).
 - `src/hyperkitty.ts`: Mailman 3's monthly exports to messages, and the
   hashes that their pages are addressed by. `src/archive.ts`: where a
   month, a message and its page are in either kind of archive.
@@ -63,9 +64,10 @@ more than its speed.
   page: some months hold a message twice (April 2020 does), and the index
   can be newer than the text. `addPages` matches them by author and
   subject; do not go back to counting.
-- Mark a list `reading` only once Joe says so: Antiquery is open to
+- RIPE's dns-wg is not `reading`, because of RIPE NCC's terms. Mark it, or
+  any new list, only once Joe says so: Antiquery is open to
   everybody, search engines included.
-  Everything of a message goes into a page through `esc()`.
+- Everything of a message goes into a page through `esc()`.
 - What a model writes is as hostile as what it read: `answerHtml` escapes it,
   and links only citations of messages we gave it. Do not give it tools, or
   show an answer that cites nothing.

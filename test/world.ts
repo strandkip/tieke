@@ -174,7 +174,8 @@ export function indexOf(ms: Mail[], first: number): string {
 }
 
 export const LIST: Source = { number: 1, list: "dns-operations",
-    about: "a list", base: "https://lists.example.org/pipermail/ops/",
+    about: "a list", collection: "operations",
+    base: "https://lists.example.org/pipermail/ops/",
     first: "2026-10" };
 
 /* The archive's server. */

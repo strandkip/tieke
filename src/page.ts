@@ -63,8 +63,19 @@ export const esc = (s: string) => s.replace(/&/g, "&amp;")
     .replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const sentence = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 
+/* This server's own page, for the pages for people to link to. */
+export const TIEKE = "https://tieke.mcp.strandkip.nl/";
 /* The pages for people: src/reading.ts. */
 const ANTIQUERY = "https://antiquery.org/";
+
+/* How to add it, as each one's documentation has it (1 January 2027). */
+const CONNECT = (host: string): [string, string][] => [
+	["Claude", "Customize, Connectors, Add custom connector, then the URL"],
+	["Claude Code", "claude mcp add --transport http tieke " +
+	    `https://${host}/mcp`],
+	["ChatGPT", "on the web, Plugins, the plus button, Add custom MCP " +
+	    "server, then the URL"],
+];
 
 const LIMITS = `${REQUESTS_PER_MINUTE} requests and ${SEARCHES_PER_MINUTE} ` +
     "searches a minute, per client address (per /64 for IPv6)";
@@ -82,6 +93,9 @@ Endpoint:  POST https://${host}/mcp
 Protocol:  MCP Streamable HTTP, stateless, JSON responses
 Auth:      none
 
+To add it:
+${CONNECT(host).map(([who, how]) => `  ${who}: ${how}`).join("\n")}
+
 Tools:
 ${TOOLS.map(([n, d]) => `  ${n.padEnd(w)}  ${d}`).join("\n")}
 
@@ -97,7 +111,7 @@ The messages belong to the people who wrote them, and every answer links
 to the archive they came from. tīeke is not run by those who run the
 lists.
 
-For people: ${ANTIQUERY} has some of these archives to read,
+For people: ${ANTIQUERY} has most of these archives to read,
 search and ask questions of.
 
 Strandkip's MCP servers:
@@ -157,6 +171,7 @@ code { font: .92em/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas,
 .endpoint { display: block; padding: .9rem 1.1rem; border-radius: 10px;
   background: var(--code-bg); color: var(--code-text);
   overflow-wrap: anywhere; user-select: all; font-size: 1rem; }
+.endpoint + ul { margin-top: 1rem; }
 .tools { display: grid; gap: 1rem;
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
 .tool { background: var(--card); border-radius: 12px; padding: 1.1rem 1.2rem;
@@ -224,11 +239,20 @@ export function aboutHtml(version: string, host: string): string {
 searches the archives of DNS mailing lists. RFCs say how the DNS should
 work. The people who run it have spent decades telling each other how it
 does, and tīeke helps agents find what they said.</p>
+<p>Not an agent? <a href="${ANTIQUERY}">Antiquery</a> is for people: read the
+archives there, search them, or ask them a question.</p>
 
 <h2>Connect</h2>
 <p>Add this URL to your MCP client as a remote server. It speaks
 Streamable HTTP and needs no authentication.</p>
 <code class="endpoint">${esc(`https://${host}/mcp`)}</code>
+<ul>
+${CONNECT(host).map(([who, how]) => `<li><strong>${esc(who)}</strong>: ` +
+    `${how.startsWith("claude ") ? `<code>${esc(how)}</code>` :
+    `${esc(how)}.`}</li>`).join("\n")}
+</ul>
+<p>Then ask it something, such as: what have operators said about
+resolvers that ignore TTLs?</p>
 
 <h2>Tools</h2>
 <div class="tools">
@@ -243,8 +267,6 @@ ${TOOLS.map(([n, d]) => `<div class="tool">
 ${SOURCES.map((s) => `<li><a href="${esc(s.base)}">${esc(s.list)}</a>: ` +
     `${esc(s.about)}</li>`).join("\n")}
 </ul>
-<p>To read some of them yourself, search them, or ask them a question, there
-is <a href="${ANTIQUERY}">Antiquery</a>.</p>
 <p class="small">The messages belong to the people who wrote them, and every
 answer links to the archive they came from. tīeke is not run by those who
 run the lists. There is a page about <a href="/crawler">its crawler</a>, and

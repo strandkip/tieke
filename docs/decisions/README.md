@@ -18,6 +18,7 @@ why.
 | [0010](0010-searching-antiquery.md) | Searching Antiquery | Accepted |
 | [0011](0011-asking-questions.md) | Asking the archives questions | Accepted |
 | [0012](0012-namedroppers.md) | namedroppers, from mailbox files | Accepted |
+| [0013](0013-collections.md) | Collections, and more lists to read | Accepted |
 
 A proposed decision is accepted when the maintainer merges the pull
 request that brings it.
