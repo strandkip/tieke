@@ -36,7 +36,8 @@ import { matchFor } from "./query.ts";
 import type { Row, Store } from "./store.ts";
 import { InputError } from "./text.ts";
 
-const MODEL = "@cf/openai/gpt-oss-120b";
+/* /about names it: change both. */
+export const MODEL = "@cf/openai/gpt-oss-120b";
 
 export interface Ai {
 	run(model: string, input: Record<string, unknown>): Promise<unknown>;

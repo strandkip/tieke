@@ -19,7 +19,7 @@
  * above applies to it too.
  */
 
-import { extract } from "../src/ask.ts";
+import { extract, MODEL } from "../src/ask.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { gzipSync } from "node:zlib";
@@ -248,6 +248,8 @@ test("a page for those who run lists", async () => {
 test("the page about it all", async () => {
 	const page = await text("/about");
 	assert.match(page, /<h1>About Antiquery</);
+	/* It names the model that is asked. */
+	assert.ok(page.includes(MODEL.split("/").at(-1)!), MODEL);
 	assert.match(page, /href="https:\/\/tieke\.mcp\.strandkip\.nl\/crawler"/);
 });
 

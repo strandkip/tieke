@@ -411,6 +411,25 @@ that you would do that.</li>
 <li><b>We do not keep a record of what you look for,</b> or what you ask.</li>
 </ul>
 
+<h2>What it is built with</h2>
+<p>Antiquery runs entirely on Cloudflare, with no servers of our own to look
+after.</p>
+<ul class="gets">
+<li><b><a href="https://developers.cloudflare.com/workers/">Workers</a></b> runs
+the code: one application, written in TypeScript, that serves these pages,
+answers agents through the MCP interface and wakes up every minute to see if
+there is anything to fetch.</li>
+<li><b><a href="https://developers.cloudflare.com/r2/">R2</a></b> keeps the
+archives' files, just as we received them.</li>
+<li><b><a href="https://developers.cloudflare.com/d1/">D1</a></b> holds the
+messages and the index that searches use. It is SQLite, and we can make it all
+again from what is in R2.</li>
+<li><b><a href="https://developers.cloudflare.com/workers-ai/">Workers AI</a></b>
+runs the model that answers questions, which is OpenAI's open model
+gpt-oss-120b.</li>
+</ul>
+<p>There is no JavaScript in these pages.</p>
+
 <h2>For agents</h2>
 <p>AI agents can search the same archives through <a href="${TIEKE}">tīeke</a>,
 which Antiquery is part of. This is a remote MCP service that can be added to
