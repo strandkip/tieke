@@ -410,7 +410,8 @@ that you would do that.</li>
 <h2>For agents</h2>
 <p>AI agents can search the same archives through <a href="${TIEKE}">tīeke</a>,
 which Antiquery is part of. This is a remote MCP service that can be added to
-common agentic harnesses like Claude or Lumo as a connector. Using an MCP means
+common agentic harnesses like <a href="https://claude.ai/">Claude</a> or
+<a href="https://lumo.proton.me/">Lumo</a> as a connector. Using an MCP means
 the agent has more context about the information it finds, and it avoids
 frustrating circular loops of “the text was truncated” and “I will try again by
 reimplementing the HTTP protocol in a sandbox with marginal network

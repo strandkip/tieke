@@ -17,7 +17,9 @@
   every day, does not count, nor does a message taken out. Files fetched
   before this was kept count as arriving when they were last asked for,
   except December 2026's, which are not known.
-- **A list is late** 36 hours after it was last asked for news, and waiting
+- **A list is late** 36 hours after any of its months was last asked for. The
+  crawler asks for a day's news before it asks for anything older, so that is
+  as good as when it last asked for news. A list is waiting
   for its server while the crawler is leaving that server alone. The page
   does not say what the server answered.
 - **Originals.** An archive that is given to us is kept exactly as received,

@@ -244,6 +244,7 @@ test("the status of each list", async () => {
 	assert.match(nsd, /First message">5 Mar 2017</);
 	assert.match(nsd, /Last message">1 May 2017</);
 	assert.match(nsd, /Messages" class="n">4</);
+	assert.match(row("dnsmasq-discuss"), /Filling in, 0 of 89 quarters/);
 	assert.match(row("namedroppers"), /from Randy Bush.*Given to us/);
 });
 
@@ -302,6 +303,14 @@ test("when something new last arrived", async () => {
 	    env({ DB: y.db, ARCHIVE: y.bucket }))).text()).split("<tr>")
 	    .find((r) => r.includes('href="/pipermail/dns-operations/"'))!;
 	assert.match(await status(), /Up to date<small>checked 10 Dec 2026, 12:00</);
+	/* One that has closed has nothing more to be asked for. */
+	for (let i = 0; i < 280; i++)
+		await y.store.unusable("nsd-users", `x${i}`, "", now);
+	const all = await (await go("/status",
+	    env({ DB: y.db, ARCHIVE: y.bucket }))).text();
+	const nsd = all.split("<tr>").find((r) =>
+	    r.includes('href="/pipermail/nsd-users/"'))!;
+	assert.match(nsd, /Status">Closed, and complete<\/td>/);
 	await y.store.setPause("https://lists.dns-oarc.net",
 	    { until: now + 1, failures: 1, why: "" });
 	assert.match(await status(), /class="bad">Waiting for its server/);
