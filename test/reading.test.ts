@@ -208,6 +208,16 @@ test("collections", async () => {
 	    "/collection/isc/");
 });
 
+test("a page for those who run lists", async () => {
+	const page = await text("/contribute");
+	assert.match(page, /<h1>Contribute a list</);
+	/* What is not built is not promised. */
+	assert.match(page, /have not built this\s+yet/);
+	assert.match(page, /href="https:\/\/tieke\.mcp\.strandkip\.nl\/crawler"/);
+	for (const path of ["/", "/search", "/pipermail/nsd-users/"])
+		assert.match(await text(path), /href="\/contribute"/);
+});
+
 test("who is named on a card", () => {
 	const held = (n: number) => SOURCES.slice(0, n).map((s, i) =>
 	    ({ s, rows: [{ month: "2017-03", messages: i }] as MonthRow[] }));

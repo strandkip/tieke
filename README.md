@@ -72,6 +72,9 @@ People can read all of these but RIPE's, search them and ask them questions
 at [Antiquery](https://antiquery.org/), which is part of tīeke:
 [docs/decisions/0009-pages-for-reading.md](docs/decisions/0009-pages-for-reading.md).
 
+If you run a list, [antiquery.org/contribute](https://antiquery.org/contribute)
+says how to have it here.
+
 ## The crawler
 
 The copy is kept up to date by a crawler that makes at most one request

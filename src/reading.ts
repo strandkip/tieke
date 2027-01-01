@@ -173,6 +173,14 @@ ol.found { list-style: decimal; padding-left: 2rem; }
   color: var(--heading); }
 .lists svg { display: block; width: 100%; height: 46px; margin: .8rem 0 .3rem;
   fill: var(--heat); }
+.ways { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+.lists.ways li { display: block; background: var(--card);
+  border-radius: 12px; border-top: 4px solid var(--coral);
+  padding: 1rem 1.2rem; }
+.ways a { display: inline; background: none; border: 0; padding: 0;
+  color: var(--accent); text-decoration: underline; }
+.ways b { display: block; margin-bottom: .3rem; }
+.gets li { margin-bottom: .3rem; }
 @media (min-width: 38rem) { .lists .about { min-height: 3.1em; } }
 .years { border-collapse: separate; border-spacing: 3px; width: 100%;
   table-layout: fixed; font-size: .85rem; }
@@ -254,7 +262,8 @@ ${main}
 	    `files came from ${esc(s.from ?? "a reader")}, with our thanks. ` +
 	    "They have some gaps, and many answers are put with what they " +
 	    "answer by their subject alone. " :
-	    `A copy of <a href="${esc(s.base)}">the list's own archive</a>. `}The messages belong to the people who wrote them. To report a
+	    `A copy of <a href="${esc(s.base)}">the list's own archive</a>. `}Run a list about the DNS? <a href="/contribute">Contribute it</a>.</p>
+<p>The messages belong to the people who wrote them. To report a
 problem, or to have a message taken out, open an <a href="${ISSUES}">issue</a>
 or write to <a href="mailto:${CONTACT}">${CONTACT}</a>.</p>
 </footer>
@@ -341,6 +350,42 @@ ${SHOWN.map((c) => {
 	}).join("\n")}
 </ul>`;
 }
+
+/* For those who run lists. It promises only what there is (0014). */
+const CONTRIBUTE = `<h1>Contribute a list</h1>
+<p class="lead">If you run a mailing list about the DNS, we would like to keep
+its archive here. It costs you nothing, and you can change your mind.</p>
+
+<h2>What you get</h2>
+<ul class="gets">
+<li>An archive that is easy to read, by month, by thread and by message.</li>
+<li>Search, and answers to questions, across your list and all the others.</li>
+<li>The same for AI agents, through <a href="${TIEKE}">tīeke</a>.</li>
+<li>Somewhere for old links to go. Pages here have the same paths as
+Mailman 2's, so if you retire your archive, one redirect keeps every link to a
+message working.</li>
+</ul>
+
+<h2>How to do it</h2>
+<ol class="lists ways">
+<li><b>Point us at it</b>
+<span>Tell us where the public archive is, and we fetch it ourselves, then look
+for news once a day. <a href="${TIEKE}crawler">Our crawler</a> makes at most one
+request a minute, and does what robots.txt says.</span></li>
+<li><b>Send us the files</b>
+<span>If you have the list's mailbox files, they make a better archive than we
+can fetch, and the list need not have one any more. That is how
+<a href="/pipermail/namedroppers/">namedroppers</a> got here.</span></li>
+<li><b>Send us each message</b>
+<span>Your server would pass on each post as it came. We have not built this
+yet, and would do it with the first list that wants it. Tell us what software
+you use.</span></li>
+</ol>
+
+<h2>Get in touch</h2>
+<p>Write to <a href="mailto:${CONTACT}">${CONTACT}</a>, or open an
+<a href="${ISSUES}">issue</a>. If your list is here already and you would rather
+it were not, say so in the same way, and we will take it down.</p>`;
 
 async function collectionPage(store: Store, c: Collection, now: number,
     asks: boolean): Promise<string> {
@@ -879,6 +924,8 @@ export async function readingPage(url: URL, store: Store, now: number,
 		return { status: 301, html: "", to: "/" };
 	if (path === "/ask")
 		return { status: 301, html: "", to: "/search" };
+	if (path === "/contribute")
+		return page("Contribute a list", CONTRIBUTE);
 	if (path === "/search") {
 		const r = await searchPage(store, url.searchParams, now,
 		    asks);
