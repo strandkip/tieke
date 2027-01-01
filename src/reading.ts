@@ -362,7 +362,7 @@ its archive here. It costs you nothing, and you can change your mind.</p>
 <li>Search, and answers to questions, across your list and all the others.</li>
 <li>The same for AI agents, through <a href="${TIEKE}">tīeke</a>.</li>
 <li>Somewhere for old links to go. Pages here have the same paths as
-Mailman 2's, so if you retire your archive, one redirect keeps every link to a
+Mailman 2's, so if yours is one of those and you retire it, one redirect keeps every link to a
 message working.</li>
 </ul>
 
@@ -370,7 +370,7 @@ message working.</li>
 <ol class="lists ways">
 <li><b>Point us at it</b>
 <span>Tell us where the public archive is, and we fetch it ourselves, then look
-for news once a day. <a href="${TIEKE}crawler">Our crawler</a> makes at most one
+for news once a day. We can read Mailman's archives, 2 and 3. <a href="${TIEKE}crawler">Our crawler</a> makes at most one
 request a minute, and does what robots.txt says.</span></li>
 <li><b>Send us the files</b>
 <span>If you have the list's mailbox files, they make a better archive than we

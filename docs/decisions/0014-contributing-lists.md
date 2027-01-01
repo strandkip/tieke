@@ -21,6 +21,11 @@ token. This is agreed in outline and not built:
 - **A plugin for Mailman 3 is second,** once somebody would use it. Its
   archivers are plugins already.
 
+- **The same token takes messages out.** A list's manager gives a message's
+  link or Message-ID, and it is withheld, as [removals.md](../removals.md)
+  does by hand, or put back. It reaches our copy of their own list and
+  nothing else: not their archive, nor replies that quote the message (Joe).
+
 The script is to be written when there are files to send: NLnet Labs may have
 some.
 
