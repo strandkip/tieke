@@ -56,5 +56,6 @@ every page explains, and taking a list down is one line in `src/sources.ts`.
 - A search has `collection=ID`, any number of them, or `within=ID` and
   `list=NAME`. The two are kept apart so that a search begun from a
   collection offers its lists, and one begun from the front page goes on
-  offering collections. Addresses from before, with `list=` alone, still
+  offering collections. If an address has both, `within` is what counts, and
+  one that names no collection shown is ignored. Addresses from before, with `list=` alone, still
   work.

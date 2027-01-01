@@ -195,6 +195,12 @@ test("collections", async () => {
 	/* Paging, and a year, keep to the collections chosen. */
 	assert.match((await search("&collection=isc"))[1],
 	    /q=zone&amp;collection=isc&amp;since=2017/);
+	assert.equal((await search("&collection=nlnet-labs&since=2017"))[0], 3);
+	assert.equal((await search("&collection=nlnet-labs&since=2018"))[0], 0);
+	/* One begun from a collection stays in it, whatever else is asked. */
+	assert.equal((await search("&within=nlnet-labs&collection=isc"))[0], 3);
+	/* One that is not there is as if it were not said. */
+	assert.doesNotMatch((await search("&within=none"))[1], /name="within"/);
 	for (const path of ["/collection/", "/collection/none/",
 	    "/collection/isc/x"])
 		assert.equal((await go(path, e)).status, 404, path);
@@ -386,6 +392,12 @@ test("a search with more than one page", async () => {
 	    `p${i}@example.org`, "zone")));
 	const first = await (await go("/search?q=zone&sort=oldest", e)).text();
 	assert.match(first, /25 messages, 1 to 20/);
+	for (const q of ["collection=nlnet-labs", "within=nlnet-labs"]) {
+		const p = await (await go(`/search?q=zone&${q}`, e)).text();
+		const to = /<a href="([^"]*)">More/.exec(p)![1].replace(/&amp;/g, "&");
+		assert.ok(to.includes(q));
+		assert.match(await (await go(to, e)).text(), /25 messages, 21 to 25/);
+	}
 	const more = /<a href="([^"]*)">More/.exec(first)![1]
 	    .replace(/&amp;/g, "&");
 	const second = await (await go(more, e)).text();
